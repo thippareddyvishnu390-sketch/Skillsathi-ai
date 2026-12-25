@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Additional local environment variants
+.env.*
+!.env.example
+
+# Secret files and directories
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
