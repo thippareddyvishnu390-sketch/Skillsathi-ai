@@ -1,0 +1,1181 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  ChevronDown,
+  CircleHelp,
+  LoaderCircle,
+  Maximize2,
+  Send,
+} from "lucide-react";
+import {
+  Background,
+  Controls,
+  MarkerType,
+  MiniMap,
+  ReactFlow,
+  type Edge,
+  type Node,
+} from "@xyflow/react";
+import {
+  FollowUpResponseSchema,
+  GeneratedSectionResponseSchema,
+  GeneratedSectionSchema,
+  LessonErrorSchema,
+  type LearningMode,
+  type Lesson,
+  type LessonBlock,
+  type LessonLanguage,
+  type GeneratedSection,
+  type GeneratedSectionId,
+} from "./lib/lesson-schema";
+import type { Copy } from "./lib/copy";
+import { Button } from "./button";
+
+type GraphBlock = Extract<
+  LessonBlock,
+  { type: "flowchart" | "mind-map" | "hierarchy-tree" | "cycle-diagram" | "architecture-diagram" }
+>;
+type VisualDiagram = Extract<GeneratedSection, { id: "visual" }>["diagrams"][number];
+
+function isGraphDiagram(block: VisualDiagram): block is Extract<VisualDiagram, { rootId: string }> {
+  return "rootId" in block;
+}
+
+const intentLabelKeys: Record<Lesson["intent"], keyof Copy> = {
+  "direct-question": "intentDirect",
+  explanation: "intentExplanation",
+  comparison: "intentComparison",
+  process: "intentProcess",
+  timeline: "intentTimeline",
+  programming: "intentProgramming",
+  roadmap: "intentRoadmap",
+  mathematics: "intentMathematics",
+  quiz: "intentQuiz",
+  flashcards: "intentFlashcards",
+  "current-fact": "intentCurrentFact",
+};
+
+function GraphDiagram({ block }: { block: GraphBlock }) {
+  const [selectedId, setSelectedId] = useState(block.rootId);
+  const nodes = useMemo<Node[]>(
+    () =>
+      block.nodes.map((node, index) => {
+        const columns = Math.min(3, block.nodes.length);
+        return {
+          id: node.id,
+          position: {
+            x: (index % columns) * 235,
+            y: Math.floor(index / columns) * 145,
+          },
+          data: { label: node.label },
+          ariaLabel: `${node.label}. Select to read details.`,
+          style: {
+            border: "2px solid #151512",
+            borderRadius: 10,
+            background: node.id === block.rootId ? "#ffda39" : ["#bcf584", "#82e5e2", "#ffabd1"][index % 3],
+            color: "#151512",
+            fontWeight: 750,
+            minWidth: 145,
+            maxWidth: 190,
+            padding: "10px 14px",
+            boxShadow: "3px 3px #151512",
+          },
+        };
+      }),
+    [block],
+  );
+  const edges = useMemo<Edge[]>(
+    () =>
+      block.edges.map((edge, index) => ({
+        id: `${edge.from}-${edge.to}-${index}`,
+        source: edge.from,
+        target: edge.to,
+        label: edge.label,
+        type: "smoothstep",
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#151512" },
+        style: { stroke: "#151512", strokeWidth: 2 },
+        labelStyle: { fill: "#151512", fontWeight: 650, fontSize: 11 },
+      })),
+    [block],
+  );
+  const selected = block.nodes.find((node) => node.id === selectedId) ?? block.nodes[0];
+
+  return (
+    <section className="diagram-panel" aria-label={block.title}>
+      <h3>{block.title}</h3>
+      <div className="diagram-canvas">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          fitView
+          fitViewOptions={{ padding: 0.24 }}
+          minZoom={0.35}
+          maxZoom={1.4}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable
+          zoomOnDoubleClick={false}
+          attributionPosition="bottom-left"
+          onNodeClick={(_, node) => setSelectedId(node.id)}
+        >
+          <Background color="#9f9789" gap={24} />
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(node) => String(node.style?.background ?? "#82e5e2")}
+          />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </div>
+      <div className="diagram-detail" aria-live="polite">
+        <strong>{selected.label}</strong>
+        <p>{selected.detail}</p>
+      </div>
+    </section>
+  );
+}
+
+function ComparisonTable({
+  block,
+}: {
+  block: Extract<LessonBlock, { type: "comparison-table" }>;
+}) {
+  return (
+    <section className="studio-block">
+      <h3>{block.title}</h3>
+      <div className="comparison-scroll" role="region" aria-label={block.title} tabIndex={0}>
+        <table className="studio-table">
+          <thead>
+            <tr>{block.headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, rowIndex) => (
+              <tr key={`${rowIndex}-${row.cells[0]}`}>
+                {row.cells.map((cell, cellIndex) => (
+                  cellIndex === 0
+                    ? <th key={`${rowIndex}-${cellIndex}`} scope="row">{cell}</th>
+                    : <td key={`${rowIndex}-${cellIndex}`}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Timeline({ block }: { block: Extract<LessonBlock, { type: "timeline" }> }) {
+  return (
+    <section className="timeline-studio">
+      <h3>{block.title}</h3>
+      <ol>
+        {block.events.map((event, index) => (
+          <li key={`${event.date}-${event.title}`}>
+            <span className="timeline-date">{event.date}</span>
+            <article className="studio-block">
+              <span className="timeline-index">{String(index + 1).padStart(2, "0")}</span>
+              <h4>{event.title}</h4>
+              <p>{event.detail}</p>
+            </article>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ProcessSteps({
+  block,
+  labels,
+}: {
+  block: Extract<LessonBlock, { type: "steps" }>;
+  labels: Copy;
+}) {
+  const [active, setActive] = useState(0);
+  const step = block.steps[active];
+  return (
+    <section className="studio-block process-panel">
+      <h3>{block.title}</h3>
+      <div className="process-step-list" role="group" aria-label={block.title}>
+        {block.steps.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            className={active === index ? "process-step active" : "process-step"}
+            aria-pressed={active === index}
+            onClick={() => setActive(index)}
+          >
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            {item.title}
+          </button>
+        ))}
+      </div>
+      <div className="process-step-detail" aria-live="polite">
+        <span>{labels.step} {active + 1} / {block.steps.length}</span>
+        <h4>{step.title}</h4>
+        <p>{step.detail}</p>
+      </div>
+    </section>
+  );
+}
+
+function BubbleSortSimulation({ labels }: { labels: Copy }) {
+  const [values, setValues] = useState([5, 1, 4, 2, 8]);
+  const [pair, setPair] = useState<[number, number]>([0, 1]);
+  const [done, setDone] = useState(false);
+
+  function reset() {
+    setValues([5, 1, 4, 2, 8]);
+    setPair([0, 1]);
+    setDone(false);
+  }
+
+  function advance() {
+    if (done) return;
+    const next = [...values];
+    const [left, right] = pair;
+    if (next[left] > next[right]) [next[left], next[right]] = [next[right], next[left]];
+    setValues(next);
+    let nextLeft = left;
+    let nextRight = right + 1;
+    if (nextRight >= next.length) {
+      nextLeft = 0;
+      nextRight = 1;
+    }
+    if (left === next.length - 2 && right === next.length - 1) setDone(true);
+    else setPair([nextLeft, nextRight]);
+  }
+
+  return (
+    <section className="studio-block bubble-simulation">
+      <h3>Bubble sort simulation</h3>
+      <ol className="search-array">
+        {values.map((value, index) => (
+          <li
+            key={`${value}-${index}`}
+            className={index === pair[0] || index === pair[1] ? "current-middle" : ""}
+          >
+            <strong>{value}</strong><small>{index}</small>
+          </li>
+        ))}
+      </ol>
+      <div className="simulation-actions">
+        <Button onClick={advance} disabled={done}>Run step</Button>
+        <Button variant="plain" onClick={reset}>{labels.reset}</Button>
+      </div>
+      {done && <p className="simulation-result" role="status">Sorting complete</p>}
+    </section>
+  );
+}
+
+function BinarySearchSimulation({ labels }: { labels: Copy }) {
+  const values = [2, 5, 8, 12, 16, 23, 38, 56, 72];
+  const [target, setTarget] = useState(23);
+  const [search, setSearch] = useState({
+    low: 0,
+    high: values.length - 1,
+    middle: -1,
+    found: -1,
+    done: false,
+  });
+
+  function reset(nextTarget = target) {
+    setTarget(nextTarget);
+    setSearch({ low: 0, high: values.length - 1, middle: -1, found: -1, done: false });
+  }
+
+  function advance() {
+    if (search.done) return;
+    const middle = Math.floor((search.low + search.high) / 2);
+    if (values[middle] === target) {
+      setSearch({ ...search, middle, found: middle, done: true });
+      return;
+    }
+    const low = values[middle] < target ? middle + 1 : search.low;
+    const high = values[middle] > target ? middle - 1 : search.high;
+    setSearch({
+      low,
+      high,
+      middle,
+      found: -1,
+      done: low > high,
+    });
+  }
+
+  return (
+    <section className="studio-block binary-simulation">
+      <div className="simulation-heading">
+        <div><h3>{labels.simulationTitle}</h3><p>{labels.simulationText}</p></div>
+        <Maximize2 aria-hidden="true" />
+      </div>
+      <label className="simulation-target">
+        {labels.target}
+        <input
+          type="number"
+          min={0}
+          max={100}
+          value={target}
+          onChange={(event) => reset(Number(event.target.value))}
+        />
+      </label>
+      <ol className="search-array" aria-label={labels.simulationTitle}>
+        {values.map((value, index) => (
+          <li
+            key={value}
+            className={[
+              index < search.low || index > search.high ? "outside-range" : "",
+              index === search.middle ? "current-middle" : "",
+              index === search.found ? "found-value" : "",
+            ].filter(Boolean).join(" ")}
+            aria-current={index === search.middle ? "step" : undefined}
+          >
+            <strong>{value}</strong><small>{index}</small>
+          </li>
+        ))}
+      </ol>
+      <div className="simulation-actions">
+        <Button onClick={advance} disabled={search.done}>{labels.runStep}</Button>
+        <Button variant="plain" onClick={() => reset()}>{labels.reset}</Button>
+      </div>
+      {search.done && (
+        <p className="simulation-result" role="status">
+          {search.found >= 0
+            ? `${labels.found}: ${values[search.found]}`
+            : labels.notFound}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ConceptDetails({
+  blocks,
+  labels,
+}: {
+  blocks: Extract<LessonBlock, { type: "concept" }>[];
+  labels: Copy;
+}) {
+  return (
+    <section className="studio-section">
+      <h3>{labels.concepts}</h3>
+      <div className="concept-details">
+        {blocks.map((block, index) => (
+          <details key={`${index}-${block.title}`}>
+            <summary>
+              <span className="concept-index">{String(index + 1).padStart(2, "0")}</span>
+              <strong>{block.title}</strong>
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="concept-body">
+              <p>{block.explanation}</p>
+              {block.terms.length > 0 && (
+                <dl>{block.terms.map((term) => (
+                  <div key={term.term}><dt>{term.term}</dt><dd>{term.meaning}</dd></div>
+                ))}</dl>
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GeneratedQuiz({
+  section,
+  answers,
+  setAnswers,
+  onProgress,
+}: {
+  section: Extract<GeneratedSection, { id: "quiz" }>;
+  answers: Record<number, number>;
+  setAnswers: (answers: Record<number, number>) => void;
+  onProgress: (progress: {
+    answered: number;
+    correct: number;
+    completed: boolean;
+    quizQuestionCount: 10 | 15 | 20;
+    quizAnswers: Record<string, number>;
+  }) => void;
+}) {
+  const [active, setActive] = useState(0);
+  const [reviewIncorrect, setReviewIncorrect] = useState(false);
+  const correctCount = Object.entries(answers).filter(
+    ([index, answer]) => section.questions[Number(index)]?.correctAnswerIndex === answer,
+  ).length;
+  const wrongIndexes = section.questions
+    .map((question, index) => answers[index] !== undefined && answers[index] !== question.correctAnswerIndex ? index : -1)
+    .filter((index) => index >= 0);
+  const visibleIndexes = reviewIncorrect && wrongIndexes.length ? wrongIndexes : section.questions.map((_, index) => index);
+  const currentIndex = visibleIndexes[Math.min(active, visibleIndexes.length - 1)] ?? 0;
+  const question = section.questions[currentIndex];
+  const complete = Object.keys(answers).length === section.questions.length;
+
+  function recordAnswer(optionIndex: number) {
+    const next = { ...answers, [currentIndex]: optionIndex };
+    const answered = Object.keys(next).length;
+    const correct = Object.entries(next).filter(
+      ([index, answer]) => section.questions[Number(index)]?.correctAnswerIndex === answer,
+    ).length;
+    setAnswers(next);
+    onProgress({
+      answered,
+      correct,
+      completed: answered === section.questions.length,
+      quizQuestionCount: section.questions.length as 10 | 15 | 20,
+      quizAnswers: Object.fromEntries(Object.entries(next).map(([index, answer]) => [index, answer])),
+    });
+  }
+
+  function retry() {
+    setAnswers({});
+    setActive(0);
+    setReviewIncorrect(false);
+    onProgress({
+      answered: 0,
+      correct: 0,
+      completed: false,
+      quizQuestionCount: section.questions.length as 10 | 15 | 20,
+      quizAnswers: {},
+    });
+  }
+
+  return (
+    <section className="studio-section">
+      <h3>{section.title}</h3>
+      <div className="quiz-navigation">
+        <span>Question {currentIndex + 1} of {section.questions.length}</span>
+        <progress value={Object.keys(answers).length} max={section.questions.length} aria-label="Quiz progress" />
+        <span>{correctCount} correct</span>
+      </div>
+      <fieldset className="quiz-question">
+        <legend>{question.question}</legend>
+        <small>{question.difficulty} · {question.conceptId}</small>
+        <div className="quiz-answer-grid">
+          {question.options.map((option, index) => {
+            const selected = answers[currentIndex] === index;
+            const isCorrect = answers[currentIndex] !== undefined && index === question.correctAnswerIndex;
+            return (
+              <button
+                type="button"
+                key={`${question.id}-${index}`}
+                className={`quiz-answer${selected ? " selected" : ""}${isCorrect ? " correct" : ""}${selected && !isCorrect ? " wrong" : ""}`}
+                aria-pressed={selected}
+                onClick={() => recordAnswer(index)}
+              >
+                <span>{String.fromCharCode(65 + index)}</span>{option}
+              </button>
+            );
+          })}
+        </div>
+        {answers[currentIndex] !== undefined && <p className="quiz-feedback">{question.explanation}</p>}
+      </fieldset>
+      <div className="quiz-controls">
+        <button type="button" className="studio-back" disabled={active === 0} onClick={() => setActive((value) => value - 1)}>Previous</button>
+        <span>{complete ? `Result: ${correctCount} / ${section.questions.length}` : `${Object.keys(answers).length} answered`}</span>
+        <button type="button" className="studio-back" disabled={active >= visibleIndexes.length - 1} onClick={() => setActive((value) => value + 1)}>Next</button>
+      </div>
+      {complete && (
+        <div className="quiz-results" role="status">
+          <strong>Score: {correctCount} / {section.questions.length}</strong>
+          <p>{wrongIndexes.length ? `${wrongIndexes.length} concepts need another look.` : "All questions correct."}</p>
+          <div className="quiz-controls">
+            {wrongIndexes.length > 0 && <button type="button" className="studio-back" onClick={() => { setReviewIncorrect(true); setActive(0); }}>Review incorrect answers ({wrongIndexes.length})</button>}
+            <button type="button" className="studio-back" onClick={retry}>Retry quiz</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function GeneratedFlashcards({
+  section,
+  topic,
+}: {
+  section: Extract<GeneratedSection, { id: "flashcards" }>;
+  topic: string;
+}) {
+  const storageKey = `skillsathi.flashcards.v2:${topic.toLocaleLowerCase()}`;
+  const [index, setIndex] = useState(0);
+  const [order, setOrder] = useState(section.cards.map((_, cardIndex) => cardIndex));
+  const [revealed, setRevealed] = useState(false);
+  const [progress, setProgress] = useState<Record<string, "known" | "practice">>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      return saved && typeof saved === "object" ? saved as Record<string, "known" | "practice"> : {};
+    } catch {
+      return {};
+    }
+  });
+  const card = section.cards[order[index]];
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(progress));
+    } catch {
+      // Flashcard progress remains usable when browser storage is unavailable.
+    }
+  }, [progress, storageKey]);
+
+  function move(next: number) {
+    setIndex((next + order.length) % order.length);
+    setRevealed(false);
+  }
+
+  function shuffle() {
+    const shuffled = [...order];
+    for (let position = shuffled.length - 1; position > 0; position -= 1) {
+      const swap = Math.floor(Math.random() * (position + 1));
+      [shuffled[position], shuffled[swap]] = [shuffled[swap], shuffled[position]];
+    }
+    setOrder(shuffled);
+    setIndex(0);
+    setRevealed(false);
+  }
+
+  return (
+    <section className="studio-section">
+      <h3>{section.title}</h3>
+      <div className="flashcard-actions">
+        <span>Card {index + 1} of {section.cards.length} · {Object.values(progress).filter((value) => value === "known").length} known · {Object.values(progress).filter((value) => value === "practice").length} to practice</span>
+        <button type="button" className="studio-back" onClick={shuffle}>Shuffle deck</button>
+      </div>
+      <button
+        type="button"
+        className={`studio-flashcard active-flashcard${revealed ? " is-revealed" : ""}`}
+        aria-pressed={revealed}
+        onClick={() => setRevealed((value) => !value)}
+      >
+        <span>{revealed ? "Answer" : "Question"}</span>
+        <strong>{revealed ? card.back : card.front}</strong>
+        <small>Tap to {revealed ? "see question" : "reveal answer"}</small>
+      </button>
+      <div className="flashcard-progress">
+        <button type="button" onClick={() => setProgress((current) => ({ ...current, [card.id]: "practice" }))}>Needs practice</button>
+        <button type="button" onClick={() => setProgress((current) => ({ ...current, [card.id]: "known" }))}>Known</button>
+      </div>
+      <div className="quiz-controls">
+        <button type="button" className="studio-back" onClick={() => move(index - 1)}>Previous</button>
+        <button type="button" className="studio-back" onClick={() => move(index + 1)}>Next</button>
+      </div>
+    </section>
+  );
+}
+
+export function GeneratedLessonView({
+  lesson,
+  onBack,
+  labels,
+  mode,
+  onProgress,
+  storageWarning,
+  bookmarked,
+  onToggleBookmark,
+  language,
+  savedAnswers,
+  savedQuizQuestionCount,
+}: {
+  lesson: Lesson;
+  onBack: () => void;
+  labels: Copy;
+  mode: LearningMode;
+  onProgress: (progress: {
+    answered: number;
+    correct: number;
+    completed: boolean;
+    quizQuestionCount: 10 | 15 | 20;
+    quizAnswers: Record<string, number>;
+  }) => void;
+  storageWarning: string | null;
+  bookmarked: boolean;
+  onToggleBookmark: () => void;
+  language: LessonLanguage;
+  savedAnswers: Record<string, number>;
+  savedQuizQuestionCount: 10 | 15 | 20;
+}) {
+  const directAnswer = lesson.blocks.find((block) => block.type === "direct-answer");
+  const concepts = lesson.blocks.filter((block) => block.type === "concept");
+  type StudioSectionId =
+    | "overview"
+    | "visual"
+    | "how-it-works"
+    | "examples"
+    | "deep-dive"
+    | "mistakes"
+    | "applications"
+    | "interview"
+    | "quiz"
+    | "flashcards"
+    | "projects";
+  const [activeTab, setActiveTab] = useState<StudioSectionId>(
+    mode === "quick-quiz" ? "quiz" : mode === "flashcards" ? "flashcards" : "overview",
+  );
+  const [generatedSections, setGeneratedSections] = useState<Partial<Record<GeneratedSectionId, GeneratedSection>>>({});
+  const quizSection = generatedSections.quiz;
+  const quizQuestions = quizSection?.id === "quiz" ? quizSection.questions : [];
+  const [sectionLoading, setSectionLoading] = useState(false);
+  const [sectionErrors, setSectionErrors] = useState<Partial<Record<GeneratedSectionId, string>>>({});
+  const [quizQuestionCount, setQuizQuestionCount] = useState<10 | 15 | 20>(savedQuizQuestionCount);
+  const [answers, setAnswers] = useState<Record<number, number>>(() =>
+    Object.fromEntries(Object.entries(savedAnswers)
+      .filter(([index]) => Number(index) < savedQuizQuestionCount)
+      .map(([index, answer]) => [Number(index), answer])),
+  );
+  const sectionLoads = useRef(new Map<string, Promise<void>>());
+  const [followUp, setFollowUp] = useState("");
+  const [followUpAnswer, setFollowUpAnswer] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [studioCollapsed, setStudioCollapsed] = useState(false);
+  const stepBlocks = lesson.blocks.filter((block) => block.type === "steps").length;
+  const correctAnswers = Object.entries(answers).filter(
+    ([index, answer]) => quizQuestions[Number(index)]?.correctAnswerIndex === answer,
+  ).length;
+  const VoiceIcon = CircleHelp;
+  const supportsBinarySearch = /binary\s+search/i.test(lesson.topic);
+  const supportsBubbleSort = /bubble\s+sort/i.test(lesson.topic);
+
+  const loadSection = useCallback(async (sectionId: GeneratedSectionId, force = false) => {
+    const cacheKey = `skillsathi.lesson-section.v2:${lesson.topic.toLocaleLowerCase()}:${language}:${lesson.difficulty}:${sectionId}${sectionId === "quiz" ? `:${quizQuestionCount}` : ""}`;
+    if (!force) {
+      const existing = generatedSections[sectionId];
+      if (existing && (sectionId !== "quiz" || (existing.id === "quiz" && existing.questions.length === quizQuestionCount))) {
+        return;
+      }
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = GeneratedSectionSchema.safeParse(JSON.parse(cached));
+          if (
+            parsed.success &&
+            parsed.data.id === sectionId &&
+            (sectionId !== "quiz" || (parsed.data.id === "quiz" && parsed.data.questions.length === quizQuestionCount))
+          ) {
+            setGeneratedSections((current) => ({ ...current, [sectionId]: parsed.data }));
+            return;
+          }
+          localStorage.removeItem(cacheKey);
+        }
+      } catch {
+        setSectionErrors((current) => ({
+          ...current,
+          [sectionId]: "Saved section data is unavailable. Retry to generate a fresh section.",
+        }));
+      }
+    }
+    const inFlightKey = force ? `${cacheKey}:retry` : cacheKey;
+    const inFlight = sectionLoads.current.get(inFlightKey);
+    if (inFlight) return inFlight;
+
+    const task = (async () => {
+      setSectionLoading(true);
+      setSectionErrors((current) => ({ ...current, [sectionId]: undefined }));
+      try {
+        const direct = lesson.blocks.find((block) => block.type === "direct-answer");
+        const conceptsContext = lesson.blocks
+          .filter((block) => block.type === "concept")
+          .map((block) => block.type === "concept" ? `${block.title}: ${block.explanation}` : "")
+          .join("\n")
+          .slice(0, 700);
+        const overview = generatedSections.overview;
+        const learningObjectives = overview?.id === "overview"
+          ? overview.parts.filter((part) => /objective|learn|goal/i.test(part.heading)).map((part) => part.heading).slice(0, 8)
+          : [];
+        const response = await fetch("/api/lesson", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate-section",
+            topic: lesson.topic,
+            language,
+            difficulty: lesson.difficulty,
+            sectionId,
+            questionCount: sectionId === "quiz" ? quizQuestionCount : undefined,
+            learningObjectives,
+            lessonContext: `${direct?.type === "direct-answer" ? direct.text : ""}\n${conceptsContext}`.trim().slice(0, 1200),
+          }),
+        });
+        let payload: unknown;
+        try {
+          payload = await response.json();
+        } catch {
+          throw new Error("The section service returned an unreadable response. Please retry.");
+        }
+        if (!response.ok) {
+          const parsedError = LessonErrorSchema.safeParse(payload);
+          throw new Error(parsedError.success ? parsedError.data.error : "Section generation failed. Please retry.");
+        }
+        const parsed = GeneratedSectionResponseSchema.safeParse(payload);
+        if (!parsed.success || parsed.data.section.id !== sectionId) {
+          throw new Error("The section service returned incomplete or invalid content. Please retry.");
+        }
+        if (sectionId === "quiz" && parsed.data.section.id === "quiz" && parsed.data.section.questions.length !== quizQuestionCount) {
+          throw new Error(`The quiz did not contain exactly ${quizQuestionCount} questions. Retry generation.`);
+        }
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(parsed.data.section));
+        } catch {
+          setSectionErrors((current) => ({
+            ...current,
+            [sectionId]: "Section generated, but browser storage is unavailable; it will not be cached.",
+          }));
+        }
+        setGeneratedSections((current) => ({ ...current, [sectionId]: parsed.data.section }));
+      } catch (error) {
+        setSectionErrors((current) => ({
+          ...current,
+          [sectionId]: error instanceof Error ? error.message : "Could not generate this section. Please retry.",
+        }));
+      } finally {
+        setSectionLoading(false);
+      }
+    })();
+    sectionLoads.current.set(inFlightKey, task);
+    try {
+      await task;
+    } finally {
+      sectionLoads.current.delete(inFlightKey);
+    }
+  }, [generatedSections, language, lesson, quizQuestionCount]);
+
+  useEffect(() => {
+    void loadSection(activeTab);
+  }, [activeTab, loadSection]);
+
+  async function askFollowUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const question = followUp.trim();
+    if (!question || !directAnswer || directAnswer.type !== "direct-answer") return;
+
+    setFollowUpBusy(true);
+    setFollowUpAnswer(null);
+    setFollowUpError(null);
+    try {
+      const response = await fetch("/api/lesson", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "follow-up",
+          topic: lesson.topic,
+          question,
+          context: directAnswer.text.slice(0, 450),
+          language,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const error = LessonErrorSchema.safeParse(payload);
+        setFollowUpError(error.success ? error.data.error : labels.followupError);
+        return;
+      }
+      const parsed = FollowUpResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        setFollowUpError(labels.followupError);
+        return;
+      }
+      setFollowUpAnswer(parsed.data.answer);
+      setFollowUp("");
+    } catch {
+      setFollowUpError(labels.followupError);
+    } finally {
+      setFollowUpBusy(false);
+    }
+  }
+
+  const sectionTitles: Record<StudioSectionId, string> = {
+    overview: "Overview",
+    visual: "Visual explanation",
+    "how-it-works": "How it works",
+    examples: "Real-world examples",
+    "deep-dive": "Deep dive",
+    mistakes: "Common mistakes",
+    applications: "Applications",
+    interview: "Interview questions",
+    quiz: "Quick quiz",
+    flashcards: "Flashcards",
+    projects: "Mini projects",
+  };
+  const tabs = ([
+    "overview",
+    "visual",
+    "how-it-works",
+    "examples",
+    "deep-dive",
+    "mistakes",
+    "applications",
+    "interview",
+    "quiz",
+    "flashcards",
+    "projects",
+  ] as StudioSectionId[]).map((id) => [
+    id,
+    lesson.sections?.find((section) => section.id === id)?.title ?? sectionTitles[id],
+  ] as const);
+  const cachedActiveSection = generatedSections[activeTab];
+  const activeGenerated = activeTab === "quiz" &&
+      cachedActiveSection?.id === "quiz" &&
+      cachedActiveSection.questions.length !== quizQuestionCount
+    ? undefined
+    : cachedActiveSection;
+
+  return (
+    <section className="learning-studio wrap">
+      <div className="studio-topbar">
+        <button type="button" className="studio-back" onClick={onBack}>
+          <ArrowLeft aria-hidden="true" /> {labels.backHome}
+        </button>
+        <div className="studio-top-actions">
+          <span className="voice-coming"><VoiceIcon aria-hidden="true" /> {labels.voiceUpcoming}</span>
+          <button
+            type="button"
+            className={bookmarked ? "studio-bookmark saved" : "studio-bookmark"}
+            aria-pressed={bookmarked}
+            onClick={onToggleBookmark}
+          >
+            {bookmarked ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
+            {bookmarked ? labels.bookmarked : labels.bookmark}
+          </button>
+        </div>
+      </div>
+
+      <div className="studio-heading">
+        <div>
+          <div className="studio-meta">
+            <span className="studio-topic">{lesson.topic}</span>
+            <span className="studio-category">{labels[intentLabelKeys[lesson.intent]]}</span>
+            <span className="difficulty-chip">{labels.difficultyLabel}: {labels[`difficulty_${lesson.difficulty}`]}</span>
+          </div>
+          <h1>{lesson.title}</h1>
+        </div>
+        {storageWarning && <p className="lesson-storage-warning" role="alert">{storageWarning}</p>}
+      </div>
+
+      {directAnswer?.type === "direct-answer" && (
+        <article className="direct-answer-panel">
+          <div>
+            <span className="direct-answer-label">{labels.directAnswer}</span>
+            {lesson.verification === "not-live-verified" && (
+              <span className="verification-notice">{labels.currentFactNotice}</span>
+            )}
+          </div>
+          <p>{directAnswer.text}</p>
+        </article>
+      )}
+
+      <div className="studio-progress-row">
+        <div>
+          <strong>{labels.learningProgress}</strong>
+          <span>{quizQuestions.length ? `${Object.keys(answers).length} / ${quizQuestions.length}` : labels.progressStarted}</span>
+        </div>
+        <progress
+          max={quizQuestions.length || 1}
+          value={quizQuestions.length ? Object.keys(answers).length : 0}
+          aria-label={labels.learningProgress}
+        />
+        {quizQuestions.length > 0 && (
+          <small>{correctAnswers} {labels.correctAnswers}</small>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="studio-sidebar-toggle"
+        aria-expanded={!studioCollapsed}
+        onClick={() => setStudioCollapsed((value) => !value)}
+      >
+        {studioCollapsed ? "Show sections" : "Hide sections"}
+      </button>
+      <div className={studioCollapsed ? "studio-layout is-collapsed" : "studio-layout"}>
+      <aside className="studio-sidebar" aria-label={labels.lessonSections}>
+      <nav className="studio-tabs" aria-label={labels.lessonSections} role="tablist">
+        {tabs.map(([tab, title]) => (
+          <button
+            key={tab}
+            type="button"
+            id={`studio-tab-${tab}`}
+            role="tab"
+            aria-selected={activeTab === tab}
+            aria-controls={`studio-panel-${tab}`}
+            tabIndex={activeTab === tab ? 0 : -1}
+            onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+              const currentIndex = tabs.findIndex(([key]) => key === tab);
+              const nextIndex =
+                event.key === "ArrowRight"
+                  ? (currentIndex + 1) % tabs.length
+                  : event.key === "ArrowLeft"
+                    ? (currentIndex - 1 + tabs.length) % tabs.length
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? tabs.length - 1
+                        : currentIndex;
+              if (nextIndex !== currentIndex) {
+                event.preventDefault();
+                const nextTab = tabs[nextIndex][0];
+                setActiveTab(nextTab);
+                event.currentTarget.parentElement
+                  ?.querySelector<HTMLButtonElement>(`#studio-tab-${nextTab}`)
+                  ?.focus();
+              }
+            }}
+            onClick={() => setActiveTab(tab)}
+          >
+            {title}
+            {tab === "quiz" && quizQuestions.length > 0 && <span>{quizQuestions.length}</span>}
+          </button>
+        ))}
+      </nav>
+      </aside>
+
+      <div className="studio-layout-content">
+      {activeGenerated && (
+        <div className="section-actions">
+          {sectionLoading && <span role="status">Generating section…</span>}
+          <button type="button" className="studio-back" disabled={sectionLoading} onClick={() => void loadSection(activeTab, true)}>
+            Regenerate section
+          </button>
+        </div>
+      )}
+      <div
+        id={`studio-panel-${activeTab}`}
+        className="studio-panel"
+        role="tabpanel"
+        aria-labelledby={`studio-tab-${activeTab}`}
+        tabIndex={0}
+      >
+        {activeTab === "quiz" && (
+          <label className="quiz-count-select">
+            Questions
+            <select
+              value={quizQuestionCount}
+              onChange={(event) => {
+                const count = Number(event.target.value);
+                if (count === 10 || count === 15 || count === 20) {
+                  setQuizQuestionCount(count);
+                  setAnswers({});
+                  setSectionErrors((current) => ({ ...current, quiz: undefined }));
+                  onProgress({
+                    answered: 0,
+                    correct: 0,
+                    completed: false,
+                    quizQuestionCount: count,
+                    quizAnswers: {},
+                  });
+                }
+              }}
+            >
+              <option value={10}>10</option>
+              <option value={15}>15</option>
+              <option value={20}>20</option>
+            </select>
+          </label>
+        )}
+        {sectionLoading && !activeGenerated && (
+          <div className="section-loading" role="status" aria-live="polite">
+            <LoaderCircle className="animate-spin" />
+            <p>Building a complete {sectionTitles[activeTab].toLocaleLowerCase()} section…</p>
+          </div>
+        )}
+        {sectionErrors[activeTab] && (
+          <div className="section-generation-error" role="alert">
+            <p>{sectionErrors[activeTab]}</p>
+            <button type="button" className="studio-back" disabled={sectionLoading} onClick={() => void loadSection(activeTab, true)}>
+              {sectionLoading ? "Retrying…" : "Retry section"}
+            </button>
+          </div>
+        )}
+        {!activeGenerated && !sectionLoading && !sectionErrors[activeTab] && (
+          <div className="section-generation-error" role="alert">
+            <p>This section is not available yet.</p>
+            <button type="button" className="studio-back" onClick={() => void loadSection(activeTab, true)}>Generate section</button>
+          </div>
+        )}
+        {activeGenerated?.id === "overview" && (
+          <section className="generated-overview">
+            <h2>{activeGenerated.title}</h2>
+            {activeGenerated.parts.map((part, index) => (
+              <article className="overview-part" key={`${part.heading}-${index}`}>
+                <h3>{part.heading}</h3>
+                <p>{part.body}</p>
+              </article>
+            ))}
+            {concepts.length > 0 && <ConceptDetails blocks={concepts} labels={labels} />}
+          </section>
+        )}
+        {activeGenerated?.id === "visual" && (
+          <div className="studio-content-grid">
+            {activeGenerated.diagrams.map((diagram, index) => {
+              if (isGraphDiagram(diagram)) {
+                return <GraphDiagram block={diagram} key={`${diagram.type}-${index}`} />;
+              }
+              if (diagram.type === "comparison-table") return <ComparisonTable block={diagram} key={index} />;
+              return <Timeline block={diagram} key={index} />;
+            })}
+            {supportsBinarySearch && <BinarySearchSimulation labels={labels} />}
+            {supportsBubbleSort && <BubbleSortSimulation labels={labels} />}
+          </div>
+        )}
+        {activeGenerated?.id === "how-it-works" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            <ProcessSteps
+              block={{
+                type: "steps",
+                title: activeGenerated.title,
+                steps: activeGenerated.stages.map((stage) => ({
+                  id: stage.id,
+                  title: stage.title,
+                  detail: `${stage.explanation}\n\nExample: ${stage.example}${stage.input ? `\n\nInput: ${stage.input}` : ""}${stage.output ? `\nOutput: ${stage.output}` : ""}`,
+                })),
+              }}
+              labels={labels}
+            />
+          </section>
+        )}
+        {activeGenerated?.id === "examples" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            {activeGenerated.examples.map((example, index) => (
+              <article className="generated-example" key={`${example.title}-${index}`}>
+                <span className="concept-index">Example {index + 1}</span>
+                <h3>{example.title}</h3>
+                <p><strong>Scenario:</strong> {example.scenario}</p>
+                <p>{example.explanation}</p>
+                <pre><code>{example.implementation}</code></pre>
+                {example.expectedOutput && <p><strong>Expected output:</strong> <code>{example.expectedOutput}</code></p>}
+                <p><strong>Outcome:</strong> {example.outcome}</p>
+              </article>
+            ))}
+          </section>
+        )}
+        {activeGenerated?.id === "deep-dive" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            {activeGenerated.concepts.map((concept, index) => (
+              <details className="deep-dive-item" key={`${concept.title}-${index}`}>
+                <summary><strong>{concept.title}</strong><ChevronDown aria-hidden="true" /></summary>
+                <p>{concept.explanation}</p>
+                <p><strong>Worked example:</strong> {concept.workedExample}</p>
+                <p><strong>Limitation:</strong> {concept.limitation}</p>
+              </details>
+            ))}
+          </section>
+        )}
+        {activeGenerated?.id === "mistakes" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            {activeGenerated.mistakes.map((mistake, index) => (
+              <article className="mistake-row" key={`${mistake.misconception}-${index}`}>
+                <span className="concept-index">0{index + 1}</span>
+                <div><h3>Misconception</h3><p>{mistake.misconception}</p></div>
+                <div><h3>Correction</h3><p>{mistake.correction}</p></div>
+                <div><h3>Why and prevention</h3><p>{mistake.reason}</p><p>{mistake.prevention}</p></div>
+              </article>
+            ))}
+          </section>
+        )}
+        {activeGenerated?.id === "applications" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            <div className="applications-list">
+              {activeGenerated.applications.map((application, index) => (
+                <article className="application-row" key={`${application.domain}-${index}`}>
+                  <h3>{application.domain}</h3>
+                  <p><strong>Problem:</strong> {application.problem}</p>
+                  <p><strong>Solution:</strong> {application.solution}</p>
+                  <p><strong>Benefit:</strong> {application.benefit}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+        {activeGenerated?.id === "interview" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            <div className="concept-details">
+              {activeGenerated.questions.map((item, index) => (
+                <details key={item.id}>
+                  <summary><span className="concept-index">{index + 1}</span><strong>{item.question}</strong><span className="difficulty-chip">{item.difficulty}</span><ChevronDown aria-hidden="true" /></summary>
+                  <div className="concept-body"><p><strong>Answer:</strong> {item.answer}</p><p><strong>Why:</strong> {item.explanation}</p></div>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+        {activeGenerated?.id === "quiz" && (
+          <GeneratedQuiz
+            section={activeGenerated}
+            answers={answers}
+            setAnswers={setAnswers}
+            onProgress={onProgress}
+          />
+        )}
+        {activeGenerated?.id === "flashcards" && (
+          <GeneratedFlashcards section={activeGenerated} topic={lesson.topic} />
+        )}
+        {activeGenerated?.id === "projects" && (
+          <section className="studio-section">
+            <h2>{activeGenerated.title}</h2>
+            {activeGenerated.projects.map((project, index) => (
+              <article className="project-guide" key={`${project.title}-${index}`}>
+                <div className="project-heading"><span className="concept-index">Project {index + 1}</span><h3>{project.title}</h3><span className="difficulty-chip">{project.difficulty}</span></div>
+                <p><strong>Objective:</strong> {project.objective}</p>
+                <p><strong>Prerequisites:</strong> {project.prerequisites.join(" · ")}</p>
+                <p><strong>Free tools:</strong> {project.freeTools.join(" · ")}</p>
+                <h4>Implementation</h4>
+                <ol>{project.steps.map((step, stepIndex) => <li key={`${stepIndex}-${step}`}>{step}</li>)}</ol>
+                <p><strong>Expected result:</strong> {project.expectedResult}</p>
+                <p><strong>Learning outcomes:</strong> {project.learningOutcomes.join(" · ")}</p>
+              </article>
+            ))}
+          </section>
+        )}
+      </div>
+      </div>
+      </div>
+
+      {stepBlocks > 0 && (
+        <p className="studio-process-hint"><ArrowRight aria-hidden="true" /> {labels.processInVisualize}</p>
+      )}
+
+      <section className="followup-panel">
+        <div>
+          <span className="followup-kicker">{labels.askMore}</span>
+          <h2>{labels.followupTitle}</h2>
+          <p>{labels.followupText}</p>
+        </div>
+        <form onSubmit={(event) => void askFollowUp(event)}>
+          <label className="sr-only" htmlFor="followup-question">{labels.followupTitle}</label>
+          <input
+            id="followup-question"
+            value={followUp}
+            onChange={(event) => setFollowUp(event.target.value)}
+            placeholder={labels.followupPlaceholder}
+            maxLength={180}
+            minLength={2}
+            required
+          />
+          <Button type="submit" disabled={followUpBusy}>
+            {followUpBusy ? <LoaderCircle className="animate-spin" /> : <Send />}
+            {labels.sendFollowup}
+          </Button>
+        </form>
+        {followUpError && <p className="followup-error" role="alert">{followUpError}</p>}
+        {followUpAnswer && (
+          <article className="followup-answer" role="status">
+            <strong>{labels.followupAnswer}</strong>
+            <p>{followUpAnswer}</p>
+          </article>
+        )}
+      </section>
+    </section>
+  );
+}
+

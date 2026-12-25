@@ -1,37 +1,39 @@
 # SkillSathi AI
 
-SkillSathi AI is an early-stage project for the Sarvam AI Year-End Hackathon. Its vision is an adaptive, multilingual visual learning agent that can tailor explanations to a learner and make lessons easier to understand with visual aids.
+**Stop memorizing. Start understanding.**
 
-## Project status
+SkillSathi AI is a multilingual visual-learning studio for the Sarvam AI Year-End Hackathon. It classifies learning intent, answers questions directly, and turns the request into concise, validated diagrams and practice in English, Telugu, or Hindi.
 
-The current prototype is a minimal Python integration check: it sends one chat completion request to Sarvam AI using the `sarvam-105b-conversations` model and prints the response. The learning experience, adaptive behavior, visual features, and frontend have not been implemented yet.
+## What works today
 
-## Run the Sarvam API check
+- Sarvam 105B intent-aware lesson generation, with beginner/intermediate/advanced levels.
+- An Overview / Visualize / Examples / Practice workspace, with interactive React Flow diagrams, quizzes, and flashcards.
+- A predefined binary-search simulation, follow-up questions, bookmarks, and browser-local learning history.
+- A current-fact safety response when live verification is unavailable.
+- Clearly labeled sample lessons that do not use the API.
 
-From the project directory, create and activate a virtual environment if needed, then install the SDK:
+The lesson API key stays server-side. Generated content is validated with Zod; model-generated HTML, SVG, and code are never executed. Roadmap generation and voice explanations remain upcoming; arbitrary simulations and adaptive learning are not implemented.
+
+## Run the web app
+
+Use Node.js 22 or 24. In PowerShell:
 
 ```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install sarvamai
+cd .\web
+npm ci
+npm run dev
 ```
 
-Add your Sarvam API key after `SARVAM_API_KEY=` in `.env`. Do not put the key in source files or share it.
+Set `SARVAM_API_KEY` in `web/.env.local` before starting the app. Never expose it through a `NEXT_PUBLIC_` variable, client code, logs, or source control. Live lesson generation uses Sarvam API credits. See [the web app README](./web/README.md) for details and validation commands.
 
-Run the check:
+Run the offline fixtures and code checks from `web` with `npm run test:fixtures`, `npm run lint`, `npm run typecheck`, and `npm run build`.
+
+## Python API smoke test
+
+The original Python API test remains available and reads `SARVAM_API_KEY` from the project `.env` file:
 
 ```powershell
 .\venv\Scripts\python.exe .\chat.py
 ```
 
-This makes a live API request. Keep `.env` private; it is excluded by `.gitignore`. Never commit or share your API key.
-
-## Project direction
-
-The project is intended to grow into a learning agent that:
-
-- Adapts explanations and learning flow to the learner.
-- Supports multilingual learning.
-- Uses visual aids to make concepts clearer.
-
-These are project goals, not features of the current prototype.
+Keep the root `.env` and `web/.env.local` private and excluded by `.gitignore`.
