@@ -30,6 +30,7 @@ import { lessons } from "./data";
 import { Art, Highlight } from "./art";
 import { Button } from "./button";
 import { GeneratedLessonView } from "./generated-lesson";
+import { VoiceInput } from "./voice-input";
 import { copy } from "./lib/copy";
 import {
   saveLearningLanguage,
@@ -544,9 +545,18 @@ export default function Home() {
                         report(null);
                       }}
                     />
-                    <Button disabled={busy}>
-                      {busy ? <><LoaderCircle className="animate-spin" /> {labels.generating}</> : <><Sparkles size={20} /> {labels.generate}</>}
-                    </Button>
+                    <VoiceInput
+                      languageCode={selectedLanguage === "Telugu" ? "te-IN" : selectedLanguage === "Hindi" ? "hi-IN" : "en-IN"}
+                      onTranscript={(transcript) => {
+                        type(transcript);
+                        report(null);
+                      }}
+                      onDetectedLanguage={(code) => {
+                        if (code === "te-IN") saveLearningLanguage(1);
+                        else if (code === "hi-IN") saveLearningLanguage(2);
+                        else if (code?.startsWith("en-")) saveLearningLanguage(0);
+                      }}
+                    />
                   </div>
                   <div className="mode-row">
                     <span>{labels.modeLabel}</span>
@@ -586,6 +596,11 @@ export default function Home() {
                       <option value="intermediate">{labels.difficulty_intermediate}</option>
                       <option value="advanced">{labels.difficulty_advanced}</option>
                     </select>
+                  </div>
+                  <div className="lesson-submit-row">
+                    <Button disabled={busy}>
+                      {busy ? <><LoaderCircle className="animate-spin" /> {labels.generating}</> : <><Sparkles size={20} /> {labels.generate}</>}
+                    </Button>
                   </div>
                 </form>
                 {error && (

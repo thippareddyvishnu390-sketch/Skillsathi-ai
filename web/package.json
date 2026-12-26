@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "build": "next build",
     "start": "next start",
-    "test:fixtures": "node --experimental-strip-types --test tests/lesson-fixtures.test.mjs"
+    "test:fixtures": "node --experimental-strip-types --test tests/lesson-fixtures.test.mjs",
+    "test:sarvam": "node --experimental-strip-types --test tests/sarvam-speech.test.mjs"
   },
   "keywords": [],
   "author": "",

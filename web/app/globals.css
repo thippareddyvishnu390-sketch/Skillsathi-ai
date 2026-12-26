@@ -1951,7 +1951,7 @@ summary:focus-visible {
   grid-column: 1 / -1;
   width: min(880px, 100%);
   margin: 10px auto 0;
-  padding: 19px 22px;
+  padding: 28px 30px;
   text-align: left;
   border-width: 3px;
   border-radius: 16px;
@@ -1967,16 +1967,162 @@ summary:focus-visible {
   margin-bottom: 11px;
 }
 .topic-entry {
-  display: flex;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
   align-items: center;
 }
-.topic-entry input {
+.topic-entry > input {
   height: 52px;
   border: 1.5px solid #9a988f;
   border-radius: 8px;
   padding: 0 15px;
   background: #fffefa;
+}
+.topic-entry > input {
+  flex: 1;
+  min-width: 0;
+}
+.voice-input {
+  min-width: 0;
+}
+.voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.microphone-button {
+  width: 52px;
+  height: 52px;
+  border: 2px solid #202020;
+  border-radius: 8px;
+  background: #8bdfdf;
+  box-shadow: 3px 3px 0 #202020;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.microphone-button:hover { background: #b9ef8a; }
+.microphone-button:disabled { opacity: .55; cursor: wait; }
+.voice-auto {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.voice-auto input { accent-color: #202020; }
+.recording-panel {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 2px solid #202020;
+  border-radius: 8px;
+  background: #fffefa;
+  box-shadow: 5px 5px 0 #202020;
+}
+.recording-top {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.recording-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc3d56;
+  animation: recording-pulse 1s infinite;
+}
+@keyframes recording-pulse { 50% { opacity: .35; } }
+.waveform {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+.waveform i {
+  width: 3px;
+  min-height: 3px;
+  background: #202020;
+  border-radius: 2px;
+}
+.recording-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.voice-action {
+  min-height: 34px;
+  border: 1.5px solid #202020;
+  border-radius: 6px;
+  background: #fffefa;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.voice-action.stop { background: #ffa9ce; }
+.voice-status {
+  margin: 12px 0 0;
+  border: 1.5px solid #202020;
+  background: #ffda42;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  width: fit-content;
+}
+.voice-preview {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 16px;
+  border: 1.5px solid #202020;
+  background: #fffefa;
+  padding: 6px;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.voice-preview audio { width: 100%; }
+.voice-preview a { color: #202020; font-weight: 800; }
+.voice-preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.voice-preview button {
+  border: 1.5px solid #202020;
+  background: #ffda42;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.voice-error {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 16px;
+  border: 2px solid #202020;
+  background: #fff0f3;
+  padding: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.voice-error button {
+  border: 1.5px solid #202020;
+  background: #ffda42;
+  padding: 4px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
 }
 .topic-entry .btn {
   min-height: 52px;
@@ -1984,14 +2130,25 @@ summary:focus-visible {
 }
 .mode-row {
   border-top: 1px solid #dfddd5;
-  padding-top: 13px;
-  margin-top: 15px;
+  padding-top: 20px;
+  margin-top: 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 14px;
   font-size: 13px;
   font-weight: 750;
+}
+.difficulty-row {
+  margin-top: 20px;
+}
+.lesson-submit-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.lesson-submit-row .btn {
+  min-height: 52px;
 }
 .mode-options {
   display: flex;
@@ -3047,8 +3204,22 @@ summary:focus-visible {
   }
   .topic-entry {
     display: grid;
+    grid-template-columns: 1fr;
   }
-  .topic-entry .btn {
+  .topic-entry > input,
+  .topic-entry .voice-input {
+    width: 100%;
+  }
+  .voice-controls {
+    justify-content: space-between;
+  }
+  .recording-panel {
+    max-width: 100%;
+  }
+  .lesson-submit-row {
+    justify-content: stretch;
+  }
+  .lesson-submit-row .btn {
     width: 100%;
   }
   .mode-row {

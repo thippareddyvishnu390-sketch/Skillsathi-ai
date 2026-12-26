@@ -1,0 +1,295 @@
+"use client";
+
+import { Mic, RotateCcw, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+type Props = {
+  languageCode: string;
+  onTranscript: (transcript: string) => void;
+  onDetectedLanguage?: (code: string | null) => void;
+};
+
+const LIMIT_SECONDS = 30;
+
+function preferredMimeType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+function baseMimeType(mimeType: string) {
+  return mimeType.split(";")[0].trim().toLowerCase();
+}
+
+function filenameForMimeType(mimeType: string) {
+  switch (baseMimeType(mimeType)) {
+    case "audio/mp4":
+    case "audio/x-m4a":
+      return "recording.m4a";
+    case "audio/ogg":
+    case "audio/opus":
+      return "recording.ogg";
+    case "audio/mpeg":
+    case "audio/mp3":
+      return "recording.mp3";
+    case "audio/wav":
+    case "audio/x-wav":
+    case "audio/wave":
+      return "recording.wav";
+    default:
+      return "recording.webm";
+  }
+}
+
+export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: Props) {
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [autoDetect, setAutoDetect] = useState(false);
+  const [levels, setLevels] = useState<number[]>(Array(24).fill(3));
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const lastBlobRef = useRef<Blob | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const recordingStartedAtRef = useRef<number | null>(null);
+  const recordingDurationRef = useRef(0);
+  const requestRef = useRef(false);
+
+  function cleanupTracks() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+      void audioContextRef.current?.close();
+      cleanupTracks();
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
+
+  function replacePreview(blob: Blob) {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    const nextUrl = URL.createObjectURL(blob);
+    previewUrlRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
+  }
+
+  function dismissPreview() {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+    setPreviewUrl(null);
+  }
+
+  async function start() {
+    setError(null);
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Audio recording is not supported by this browser.");
+      return;
+    }
+    if (requestRef.current) return;
+    requestRef.current = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType = preferredMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const recorderMimeType = recorder.mimeType || "audio/webm";
+        if (!chunksRef.current.length) {
+          setError("The recording contained no audio data. Please try again.");
+          cleanupTracks();
+          return;
+        }
+        const blob = new Blob(chunksRef.current, { type: recorderMimeType });
+        if (!blob.size) {
+          setError("The recording contained no audio data. Please try again.");
+          cleanupTracks();
+          return;
+        }
+        replacePreview(blob);
+        void transcribe(blob, recordingDurationRef.current);
+        cleanupTracks();
+      };
+      recorder.start(250);
+      recordingStartedAtRef.current = performance.now();
+      recordingDurationRef.current = 0;
+      setSeconds(0);
+      setRecording(true);
+
+      const context = new AudioContext();
+      audioContextRef.current = context;
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 64;
+      const source = context.createMediaStreamSource(stream);
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const draw = () => {
+        analyser.getByteFrequencyData(data);
+        const next = Array.from({ length: 24 }, (_, index) => {
+          const value = data[Math.floor(index * data.length / 24)] ?? 0;
+          return Math.max(3, Math.min(30, 3 + value / 8));
+        });
+        setLevels(next);
+        animationRef.current = requestAnimationFrame(draw);
+      };
+      draw();
+
+      timerRef.current = setInterval(() => {
+        setSeconds((current) => {
+          const next = current + 1;
+          if (next >= LIMIT_SECONDS) stop();
+          return next;
+        });
+      }, 1000);
+    } catch (caught) {
+      const domError = caught as DOMException;
+      if (domError?.name === "NotAllowedError") setError("Microphone permission was denied.");
+      else if (domError?.name === "NotFoundError") setError("No microphone was found.");
+      else setError("The microphone could not be started.");
+      cleanupTracks();
+    } finally {
+      requestRef.current = false;
+    }
+  }
+
+  function stop() {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    animationRef.current = null;
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
+    if (recordingStartedAtRef.current !== null) {
+      recordingDurationRef.current = Math.max(
+        1,
+        Math.round((performance.now() - recordingStartedAtRef.current) / 1000),
+      );
+      setSeconds(recordingDurationRef.current);
+    }
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    setRecording(false);
+  }
+
+  function cancel() {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    animationRef.current = null;
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    chunksRef.current = [];
+    setRecording(false);
+    setLevels(Array(24).fill(3));
+    cleanupTracks();
+  }
+
+  async function transcribe(blob: Blob, duration = recordingDurationRef.current) {
+    if (requestRef.current || transcribing) return;
+    lastBlobRef.current = blob;
+    requestRef.current = true;
+    setTranscribing(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      if (!blob.size) throw new Error("The recording contained no audio data.");
+      body.append("file", new File([blob], filenameForMimeType(blob.type), { type: blob.type }));
+      body.append("language_code", autoDetect ? "unknown" : languageCode);
+      body.append("duration", String(duration));
+      const response = await fetch("/api/transcribe", { method: "POST", body });
+      const payload = await response.json() as {
+        transcript?: string;
+        language_code?: string;
+        error?: string;
+        diagnostics?: unknown;
+      };
+      if (!response.ok) {
+        const diagnostic = payload.diagnostics ? ` ${JSON.stringify(payload.diagnostics)}` : "";
+        throw new Error(`${payload.error ?? "Transcription failed."}${diagnostic}`);
+      }
+      if (!payload.transcript) throw new Error("No speech was detected.");
+      onTranscript(payload.transcript);
+      onDetectedLanguage?.(payload.language_code ?? null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Transcription failed.");
+    } finally {
+      requestRef.current = false;
+      setTranscribing(false);
+    }
+  }
+
+  return (
+    <div className="voice-input">
+      {recording ? (
+        <div className="recording-panel" aria-live="polite">
+          <div className="recording-top">
+            <span className="recording-dot" aria-hidden="true" />
+            <strong>Recording {seconds}s / {LIMIT_SECONDS}s</strong>
+            <div className="waveform" aria-label="Live microphone audio level">
+              {levels.map((level, index) => <i key={index} style={{ height: `${level}px` }} />)}
+            </div>
+          </div>
+          <div className="recording-actions">
+            <button type="button" className="voice-action stop" onClick={stop}><Square size={15} /> Stop</button>
+            <button type="button" className="voice-action" onClick={cancel}><X size={16} /> Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="voice-controls">
+          <button type="button" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
+            <Mic size={20} />
+          </button>
+          <label className="voice-auto">
+            <input type="checkbox" checked={autoDetect} onChange={(event) => setAutoDetect(event.target.checked)} />
+            Auto-detect
+          </label>
+        </div>
+      )}
+      {transcribing && <p className="voice-status" role="status">Transcribing…</p>}
+      {process.env.NODE_ENV === "development" && previewUrl && (
+        <div className="voice-preview">
+          <audio controls src={previewUrl} />
+          <div className="voice-preview-actions">
+            <a href={previewUrl} download={`recording${filenameForMimeType(preferredMimeType()).replace("recording", "")}`}>Download recording</a>
+            <button type="button" onClick={dismissPreview}>Clear preview</button>
+          </div>
+        </div>
+      )}
+      {process.env.NODE_ENV !== "development" && previewUrl && (
+        <div className="voice-preview">
+          <audio controls src={previewUrl} />
+          <button type="button" onClick={dismissPreview}>Clear preview</button>
+        </div>
+      )}
+      {error && (
+        <div className="voice-error" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => lastBlobRef.current && void transcribe(lastBlobRef.current, recordingDurationRef.current)} disabled={!lastBlobRef.current}><RotateCcw size={15} /> Retry</button>
+        </div>
+      )}
+    </div>
+  );
+}
