@@ -6,6 +6,8 @@ import { ChevronDown, LoaderCircle, Pause, Play, RotateCcw, Square, Volume2 } fr
 type Props = {
   text: string;
   languageCode: "en-IN" | "hi-IN" | "te-IN";
+  allowLanguageSelection?: boolean;
+  onLanguageChange?: (languageCode: "en-IN" | "hi-IN" | "te-IN") => void;
 };
 
 type CacheEntry = { url: string; blob: Blob };
@@ -37,7 +39,12 @@ function chunks(text: string, limit = 3500) {
   return result;
 }
 
-export function VoiceTeacher({ text, languageCode }: Props) {
+export function VoiceTeacher({
+  text,
+  languageCode,
+  allowLanguageSelection = false,
+  onLanguageChange,
+}: Props) {
   const [open, setOpen] = useState(true);
   const [speaker, setSpeaker] = useState("shubh_enhi_ads");
   const [speed, setSpeed] = useState(1);
@@ -162,7 +169,18 @@ export function VoiceTeacher({ text, languageCode }: Props) {
           <div className="voice-teacher-settings">
             <label>
               Language
-              <strong>{languageCode}</strong>
+              {allowLanguageSelection ? (
+                <select
+                  value={languageCode}
+                  onChange={(event) => onLanguageChange?.(event.target.value as "en-IN" | "hi-IN" | "te-IN")}
+                >
+                  <option value="en-IN">English (en-IN)</option>
+                  <option value="te-IN">Telugu (te-IN)</option>
+                  <option value="hi-IN">Hindi (hi-IN)</option>
+                </select>
+              ) : (
+                <strong>{languageCode}</strong>
+              )}
             </label>
             <label>
               Speaker

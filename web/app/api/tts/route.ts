@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { reservePublicApiRequest } from "../../lib/public-api-limit";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,9 @@ function sanitizedError(text: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!reservePublicApiRequest(request, 30)) {
+    return json({ error: "Too many voice requests. Please wait and retry." }, 429);
+  }
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) return json({ error: "Speech synthesis is not configured." }, 500);
 

@@ -837,6 +837,7 @@ export function GeneratedLessonView({
   language,
   savedAnswers,
   savedQuizQuestionCount,
+  documentContext,
 }: {
   lesson: Lesson;
   onBack: () => void;
@@ -855,6 +856,7 @@ export function GeneratedLessonView({
   language: LessonLanguage;
   savedAnswers: Record<string, number>;
   savedQuizQuestionCount: 10 | 15 | 20;
+  documentContext?: string;
 }) {
   const directAnswer = lesson.blocks.find((block) => block.type === "direct-answer");
   const concepts = lesson.blocks.filter((block) => block.type === "concept");
@@ -956,6 +958,7 @@ export function GeneratedLessonView({
             questionCount: sectionId === "quiz" ? quizQuestionCount : undefined,
             learningObjectives,
             lessonContext: `${direct?.type === "direct-answer" ? direct.text : ""}\n${conceptsContext}`.trim().slice(0, 1200),
+            documentContext,
           }),
         });
         let payload: unknown;
@@ -999,7 +1002,7 @@ export function GeneratedLessonView({
     } finally {
       sectionLoads.current.delete(inFlightKey);
     }
-  }, [generatedSections, language, lesson, quizQuestionCount]);
+  }, [documentContext, generatedSections, language, lesson, quizQuestionCount]);
 
   useEffect(() => {
     void loadSection(activeTab);
@@ -1154,6 +1157,15 @@ export function GeneratedLessonView({
       </button>
       <div className={studioCollapsed ? "studio-layout is-collapsed" : "studio-layout"}>
       <aside className="studio-sidebar" aria-label={labels.lessonSections}>
+      <label className="studio-mobile-section">
+        <span>{labels.lessonSections}</span>
+        <select
+          value={activeTab}
+          onChange={(event) => setActiveTab(event.target.value as StudioSectionId)}
+        >
+          {tabs.map(([tab, title]) => <option key={tab} value={tab}>{title}</option>)}
+        </select>
+      </label>
       <nav className="studio-tabs" aria-label={labels.lessonSections} role="tablist">
         {tabs.map(([tab, title]) => (
           <button

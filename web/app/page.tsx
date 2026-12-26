@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -31,6 +32,8 @@ import { Art, Highlight } from "./art";
 import { Button } from "./button";
 import { GeneratedLessonView } from "./generated-lesson";
 import { VoiceInput } from "./voice-input";
+import { VoiceTeacher } from "./voice-teacher";
+import { RoadmapStudio } from "./roadmap-studio";
 import { copy } from "./lib/copy";
 import {
   saveLearningLanguage,
@@ -63,28 +66,6 @@ const categories = [
   { key: "categoryScience", topic: "science and technology", icon: Atom },
   { key: "categoryAnything", topic: "a surprising science fact", icon: Lightbulb },
 ] as const;
-
-function SampleCard({
-  id,
-  title,
-  onOpen,
-}: {
-  id: number;
-  title: string;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      className="sample-mini box"
-      onClick={onOpen}
-      style={{ background: colors[id] }}
-    >
-      <Art id={id} step={2} />
-      <span>{title}</span>
-      <ArrowUpRight aria-hidden="true" size={17} />
-    </button>
-  );
-}
 
 function LoadingLesson({ labels }: { labels: (typeof copy)[number] }) {
   return (
@@ -308,26 +289,12 @@ export default function Home() {
           </div>
         </header>
         <section className="wrap roadmap-page">
-          <span className="eyebrow upcoming-pill"><ArrowRight /> {labels.upcoming}</span>
           <h1>{labels.roadmapPageTitle}</h1>
           <p>{labels.roadmapPageText}</p>
-          <div className="roadmap-preview box">
-            <span className="roadmap-node">01</span>
-            <span className="roadmap-connector" />
-            <span className="roadmap-node">02</span>
-            <span className="roadmap-connector" />
-            <span className="roadmap-node">03</span>
-            <p>{labels.roadmapUpcoming}</p>
-          </div>
-          <Button asChild>
-            <a href="#home#topic-form" onClick={(event) => {
-              event.preventDefault();
-              location.hash = "home";
-              setTimeout(() => document.getElementById("topic-form")?.scrollIntoView({ behavior: "smooth" }), 0);
-            }}>
-              {labels.startTopicLesson} <ArrowRight />
-            </a>
-          </Button>
+          <RoadmapStudio
+            initialLanguage={selectedLanguage}
+            onContinue={(topic) => void generateLesson(topic)}
+          />
         </section>
       </main>
     );
@@ -344,6 +311,7 @@ export default function Home() {
           <nav className={open ? "open" : ""} onClick={() => toggle(false)}>
             <a href="#home" className={view === "home" ? "active" : ""}>{labels.home}</a>
             <a href="#explore">{labels.explore}</a>
+            <Link href="/documents">Documents</Link>
             <a href="#roadmap-intro">{labels.roadmap}</a>
             <a href="#voice">{labels.voice}</a>
           </nav>
@@ -610,17 +578,6 @@ export default function Home() {
                   </div>
                 )}
                 {busy && <LoadingLesson labels={labels} />}
-                <div className="sample-suggestions">
-                  <span>{labels.samples}</span>
-                  {lessons.slice(0, 3).map((lesson, index) => (
-                    <SampleCard
-                      key={index}
-                      id={index}
-                      title={t(lesson[0])}
-                      onOpen={() => { location.hash = `lesson${index}`; }}
-                    />
-                  ))}
-                </div>
               </div>
             </section>
 
@@ -681,27 +638,42 @@ export default function Home() {
                 {["Build the foundations", "Practice the essentials", "Put it to work"].map((item, index) => (
                   <div className="roadmap-step" key={item}><span>{`0${index + 1}`}</span><strong>{item}</strong><ArrowRight size={17} /></div>
                 ))}
-                <span className="upcoming-stamp">{labels.roadmapUpcoming}</span>
               </div>
               <div>
-                <span className="eyebrow">{labels.roadmapUpcoming}</span>
+                <span className="eyebrow">Personalized learning</span>
                 <h2>{labels.roadmapTitle}</h2>
                 <p>{labels.roadmapText}</p>
-                <Button asChild><a href="#roadmap">{labels.roadmapAction}<ArrowRight /></a></Button>
+                <Button asChild><a href="#roadmap">Generate my roadmap<ArrowRight /></a></Button>
               </div>
             </section>
 
             <section id="voice" className="wrap blockSection feature-split voice-section">
               <div>
-                <span className="eyebrow">{labels.voiceUpcoming}</span>
+                <span className="eyebrow">Voice learning</span>
                 <h2>{labels.voiceTitle}</h2>
                 <p>{labels.voiceText}</p>
-                <Button variant="plain" disabled aria-disabled="true"><GraduationCap /> {labels.voiceUpcoming}</Button>
+                <Button asChild><a href="#topic-form" onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById("topic-form")?.scrollIntoView({ behavior: "smooth" });
+                  document.getElementById("learning-topic")?.focus();
+                }}><GraduationCap /> Start Voice Learning</a></Button>
               </div>
-              <div className="voice-card box" aria-label={labels.voiceUpcoming}>
-                <div className="voice-wave">{Array.from({ length: 24 }, (_, index) => <span key={index} style={{ height: `${14 + ((index * 17) % 45)}px` }} />)}</div>
-                <div className="voice-controls"><span className="voice-play"><Play size={19} fill="currentColor" /></span><span className="voice-lines"><b>{labels.voiceTitle}</b><small>{labels.voiceUpcoming}</small></span><span className="voice-time">—:——</span></div>
-                <span className="coming-label">{labels.upcoming}</span>
+              <div className="voice-card box voice-card-functional" aria-label="Voice learning preview">
+                <VoiceTeacher
+                  key={selectedLanguage}
+                  text={
+                    selectedLanguage === "Telugu"
+                      ? "స్కిల్ సాథి AI కి స్వాగతం. వాయిస్ లెర్నింగ్ ఒక అంశాన్ని స్పష్టమైన వివరణగా వినిపిస్తుంది. ఒక విషయం ఎంచుకుని గమనంగా వినండి, అర్థం చేసుకున్నదాన్ని అభ్యసించండి."
+                      : selectedLanguage === "Hindi"
+                        ? "स्किलसाथी AI में आपका स्वागत है। वॉयस लर्निंग किसी विषय को स्पष्ट बोलकर समझाती है। एक विषय चुनें, ध्यान से सुनें और जो समझा उसे अभ्यास करें।"
+                        : "Welcome to SkillSathi AI. Voice learning turns a topic into a clear spoken explanation. Choose a subject, listen carefully, and practice what you understood."
+                  }
+                  languageCode={selectedLanguage === "Telugu" ? "te-IN" : selectedLanguage === "Hindi" ? "hi-IN" : "en-IN"}
+                  allowLanguageSelection
+                  onLanguageChange={(languageCode) => {
+                    saveLearningLanguage(languageCode === "te-IN" ? 1 : languageCode === "hi-IN" ? 2 : 0);
+                  }}
+                />
               </div>
             </section>
 

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { reservePublicApiRequest } from "../../lib/public-api-limit";
 import {
   buildSarvamSpeechForm,
   normalizeAudioMimeType,
@@ -48,6 +49,9 @@ function sanitizedUpstreamError(text: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!reservePublicApiRequest(request, 20)) {
+    return json({ error: "Too many transcription requests. Please wait and retry." }, 429);
+  }
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) return json({ error: "Speech transcription is not configured." }, 500);
 

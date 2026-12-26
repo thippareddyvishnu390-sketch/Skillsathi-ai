@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { PracticeResponseSchema, ReteachResponseSchema } from "../../lib/adaptive";
+import { reservePublicApiRequest } from "../../lib/public-api-limit";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,9 @@ async function callSarvam(apiKey: string, system: string, user: string, maxToken
 }
 
 export async function POST(request: NextRequest) {
+  if (!reservePublicApiRequest(request, 20)) {
+    return json({ error: "Too many adaptive requests. Please wait and retry." }, 429);
+  }
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) return json({ error: "Adaptive learning is not configured." }, 500);
 
