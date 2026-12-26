@@ -51,7 +51,6 @@ export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: P
   const [transcribing, setTranscribing] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [autoDetect, setAutoDetect] = useState(false);
   const [levels, setLevels] = useState<number[]>(Array(24).fill(3));
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -217,7 +216,7 @@ export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: P
       const body = new FormData();
       if (!blob.size) throw new Error("The recording contained no audio data.");
       body.append("file", new File([blob], filenameForMimeType(blob.type), { type: blob.type }));
-      body.append("language_code", autoDetect ? "unknown" : languageCode);
+      body.append("language_code", languageCode);
       body.append("duration", String(duration));
       const response = await fetch("/api/transcribe", { method: "POST", body });
       const payload = await response.json() as {
@@ -262,10 +261,6 @@ export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: P
           <button type="button" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
             <Mic size={20} />
           </button>
-          <label className="voice-auto">
-            <input type="checkbox" checked={autoDetect} onChange={(event) => setAutoDetect(event.target.checked)} />
-            Auto-detect
-          </label>
         </div>
       )}
       {transcribing && <p className="voice-status" role="status">Transcribing…</p>}

@@ -1951,7 +1951,7 @@ summary:focus-visible {
   grid-column: 1 / -1;
   width: min(880px, 100%);
   margin: 10px auto 0;
-  padding: 28px 30px;
+  padding: 24px 28px;
   text-align: left;
   border-width: 3px;
   border-radius: 16px;
@@ -1969,7 +1969,7 @@ summary:focus-visible {
 .topic-entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  gap: 14px;
   align-items: center;
 }
 .topic-entry > input {
@@ -1984,16 +1984,18 @@ summary:focus-visible {
   min-width: 0;
 }
 .voice-input {
-  min-width: 0;
+  display: contents;
 }
 .voice-controls {
   display: flex;
   align-items: center;
   gap: 12px;
+  grid-column: 2;
+  justify-self: end;
 }
 .microphone-button {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   border: 2px solid #202020;
   border-radius: 8px;
   background: #8bdfdf;
@@ -2004,17 +2006,10 @@ summary:focus-visible {
 }
 .microphone-button:hover { background: #b9ef8a; }
 .microphone-button:disabled { opacity: .55; cursor: wait; }
-.voice-auto {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.voice-auto input { accent-color: #202020; }
 .recording-panel {
   width: 100%;
   max-width: 520px;
+  grid-column: 1 / -1;
   margin-top: 16px;
   padding: 12px;
   border: 2px solid #202020;
@@ -2069,6 +2064,7 @@ summary:focus-visible {
 }
 .voice-action.stop { background: #ffa9ce; }
 .voice-status {
+  grid-column: 1 / -1;
   margin: 12px 0 0;
   border: 1.5px solid #202020;
   background: #ffda42;
@@ -2080,6 +2076,7 @@ summary:focus-visible {
 .voice-preview {
   width: 100%;
   max-width: 520px;
+  grid-column: 1 / -1;
   margin-top: 16px;
   border: 1.5px solid #202020;
   background: #fffefa;
@@ -2106,6 +2103,7 @@ summary:focus-visible {
 .voice-error {
   width: 100%;
   max-width: 520px;
+  grid-column: 1 / -1;
   margin-top: 16px;
   border: 2px solid #202020;
   background: #fff0f3;
@@ -2124,14 +2122,190 @@ summary:focus-visible {
   gap: 4px;
   cursor: pointer;
 }
+.voice-teacher {
+  width: min(560px, 100%);
+  border: 2px solid #202020;
+  border-radius: 10px;
+  background: #fffefa;
+  box-shadow: 4px 4px #202020;
+  padding: 12px;
+}
+.voice-teacher-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  cursor: pointer;
+}
+.voice-teacher-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 12px;
+}
+.voice-teacher-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.voice-teacher-settings label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.voice-teacher-settings select,
+.voice-teacher-settings strong {
+  min-height: 36px;
+  border: 1.5px solid #202020;
+  border-radius: 7px;
+  background: white;
+  padding: 7px 8px;
+}
+.voice-teacher-primary,
+.voice-teacher-error button {
+  border: 2px solid #202020;
+  border-radius: 8px;
+  background: #ffda42;
+  box-shadow: 3px 3px #202020;
+  min-height: 42px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.voice-teacher-error {
+  border: 2px solid #aa3131;
+  background: #fff1f1;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.voice-player {
+  display: grid;
+  gap: 12px;
+  border-top: 1.5px solid #dfddd5;
+  padding-top: 12px;
+}
+.voice-player audio { display: none; }
+.voice-player-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.voice-player-buttons button {
+  border: 1.5px solid #202020;
+  border-radius: 7px;
+  background: #8bdfdf;
+  padding: 7px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.voice-progress,
+.voice-volume {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.voice-volume { grid-template-columns: auto minmax(80px, 180px); }
+.adaptive-results {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  border-top: 2px solid #202020;
+  padding-top: 18px;
+}
+.adaptive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.adaptive-error {
+  border: 2px solid #aa3131;
+  background: #fff1f1;
+  padding: 10px 12px;
+}
+.adaptive-concepts {
+  display: grid;
+  gap: 8px;
+}
+.adaptive-concept-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) auto auto auto;
+  gap: 12px;
+  align-items: center;
+  border: 1.5px solid #202020;
+  background: #fffefa;
+  padding: 10px 12px;
+}
+.adaptive-concept-row b {
+  background: #ffa9ce;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.adaptive-reteach {
+  display: grid;
+  gap: 16px;
+}
+.adaptive-reteach article,
+.adaptive-practice {
+  border: 2px solid #202020;
+  background: #fffefa;
+  box-shadow: 4px 4px #202020;
+  padding: 16px;
+}
+.adaptive-practice {
+  display: grid;
+  gap: 14px;
+}
+.adaptive-practice fieldset {
+  display: grid;
+  gap: 8px;
+  border: 1.5px solid #202020;
+  padding: 12px;
+}
+.adaptive-practice fieldset button {
+  border: 1.5px solid #202020;
+  background: white;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.adaptive-practice fieldset button.selected {
+  background: #ffda42;
+  box-shadow: 2px 2px #202020;
+}
+@media (max-width: 760px) {
+  .adaptive-actions { display: grid; }
+  .adaptive-actions button { width: 100%; }
+  .adaptive-concept-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .voice-teacher { width: 100%; }
+  .voice-teacher-settings { grid-template-columns: 1fr; }
+  .voice-player-buttons button { flex: 1 1 120px; justify-content: center; }
+  .voice-progress { grid-template-columns: 1fr; }
+}
 .topic-entry .btn {
   min-height: 52px;
   white-space: nowrap;
 }
 .mode-row {
   border-top: 1px solid #dfddd5;
-  padding-top: 20px;
-  margin-top: 20px;
+  padding-top: 18px;
+  margin-top: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2140,12 +2314,12 @@ summary:focus-visible {
   font-weight: 750;
 }
 .difficulty-row {
-  margin-top: 20px;
+  margin-top: 18px;
 }
 .lesson-submit-row {
   display: flex;
   justify-content: flex-end;
-  margin-top: 20px;
+  margin-top: 18px;
 }
 .lesson-submit-row .btn {
   min-height: 52px;
@@ -3200,7 +3374,7 @@ summary:focus-visible {
   }
   .lesson-form {
     margin-top: 0;
-    padding: 15px;
+    padding: 18px 16px;
   }
   .topic-entry {
     display: grid;
@@ -3211,6 +3385,7 @@ summary:focus-visible {
     width: 100%;
   }
   .voice-controls {
+    grid-column: 1;
     justify-content: space-between;
   }
   .recording-panel {

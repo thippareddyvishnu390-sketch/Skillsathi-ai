@@ -7,7 +7,6 @@ import {
   Bookmark,
   BookmarkCheck,
   ChevronDown,
-  CircleHelp,
   LoaderCircle,
   Maximize2,
   Send,
@@ -35,12 +34,60 @@ import {
 } from "./lib/lesson-schema";
 import type { Copy } from "./lib/copy";
 import { Button } from "./button";
+import { VoiceTeacher } from "./voice-teacher";
+import {
+  calculateConceptPerformance,
+  type ConceptPerformance,
+  PracticeQuestionSchema,
+  ReteachResponseSchema,
+} from "./lib/adaptive";
+import { z } from "zod";
 
 type GraphBlock = Extract<
   LessonBlock,
   { type: "flowchart" | "mind-map" | "hierarchy-tree" | "cycle-diagram" | "architecture-diagram" }
 >;
 type VisualDiagram = Extract<GeneratedSection, { id: "visual" }>["diagrams"][number];
+
+function sectionNarration(section: GeneratedSection | undefined): string {
+  if (!section) return "";
+  switch (section.id) {
+    case "overview":
+      return [section.title, ...section.parts.flatMap((part) => [part.heading, part.body])].join(". ");
+    case "visual":
+      return [section.title, ...section.diagrams.map((diagram) => {
+        if ("rootId" in diagram) {
+          const nodes = new Map(diagram.nodes.map((node) => [node.id, node.label]));
+          const relationships = diagram.edges.map((edge) =>
+            `${nodes.get(edge.from) ?? edge.from} ${edge.label} ${nodes.get(edge.to) ?? edge.to}`,
+          );
+          return [diagram.title, ...relationships].join(". ");
+        }
+        if (diagram.type === "comparison-table") {
+          return [diagram.title, diagram.headers.join(", "), ...diagram.rows.map((row) => row.cells.join(", "))].join(". ");
+        }
+        return [diagram.title, ...diagram.events.map((event) => `${event.date}. ${event.title}. ${event.detail}`)].join(". ");
+      })].join(". ");
+    case "how-it-works":
+      return [section.title, ...section.stages.flatMap((stage) => [stage.title, stage.explanation, stage.example, stage.input, stage.output].filter(Boolean))].join(". ");
+    case "examples":
+      return [section.title, ...section.examples.flatMap((example) => [example.title, example.scenario, example.explanation, example.implementation, example.expectedOutput, example.outcome].filter(Boolean))].join(". ");
+    case "deep-dive":
+      return [section.title, ...section.concepts.flatMap((concept) => [concept.title, concept.explanation, `Worked example: ${concept.workedExample}`, `Limitation: ${concept.limitation}`])].join(". ");
+    case "mistakes":
+      return [section.title, ...section.mistakes.flatMap((mistake) => [`Misconception: ${mistake.misconception}`, `Correction: ${mistake.correction}`, mistake.reason, mistake.prevention])].join(". ");
+    case "applications":
+      return [section.title, ...section.applications.flatMap((application) => [application.domain, `Problem: ${application.problem}`, `Solution: ${application.solution}`, `Benefit: ${application.benefit}`])].join(". ");
+    case "interview":
+      return [section.title, ...section.questions.map((item) => `Question: ${item.question}. Answer: ${item.answer}. ${item.explanation}`)].join(". ");
+    case "quiz":
+      return [section.title, ...section.questions.flatMap((question, index) => [`Question ${index + 1}: ${question.question}`, ...question.options.map((option, optionIndex) => `Option ${optionIndex + 1}: ${option}`)])].join(". ");
+    case "flashcards":
+      return [section.title, ...section.cards.flatMap((card) => [card.front, card.back])].join(". ");
+    case "projects":
+      return [section.title, ...section.projects.flatMap((project) => [project.title, project.objective, `Prerequisites: ${project.prerequisites.join(", ")}`, `Tools: ${project.freeTools.join(", ")}`, ...project.steps, `Expected result: ${project.expectedResult}`, `Learning outcomes: ${project.learningOutcomes.join(", ")}`])].join(". ");
+  }
+}
 
 function isGraphDiagram(block: VisualDiagram): block is Extract<VisualDiagram, { rootId: string }> {
   return "rootId" in block;
@@ -387,11 +434,211 @@ function ConceptDetails({
   );
 }
 
+function AdaptiveResults({
+  section,
+  answers,
+  topic,
+  language,
+}: {
+  section: Extract<GeneratedSection, { id: "quiz" }>;
+  answers: Record<number, number>;
+  topic: string;
+  language: LessonLanguage;
+}) {
+  const [reteach, setReteach] = useState<z.infer<typeof ReteachResponseSchema> | null>(null);
+  const [practice, setPractice] = useState<z.infer<typeof PracticeQuestionSchema>[] | null>(null);
+  const [practiceAnswers, setPracticeAnswers] = useState<Record<number, number>>({});
+  const [adaptiveError, setAdaptiveError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<"reteach" | "practice" | null>(null);
+  const performance = calculateConceptPerformance(
+    section.questions,
+    answers,
+    section.questions.map((question) => question.correctAnswerIndex),
+  );
+  const weak = performance.filter((concept) => concept.needsImprovement);
+  const practiceConcepts = weak.length ? weak : performance.slice(0, 3);
+  const practiceComplete = practice !== null && Object.keys(practiceAnswers).length === 5;
+  const practiceCorrect = practice?.filter((question, index) => practiceAnswers[index] === question.correctAnswerIndex).length ?? 0;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `skillsathi.adaptive.v1:${topic.toLocaleLowerCase()}:${language}`,
+        JSON.stringify({
+          topic,
+          language,
+          completedAt: new Date().toISOString(),
+          answers,
+          concepts: performance,
+        }),
+      );
+    } catch {
+      // Adaptive progress remains usable when browser storage is unavailable.
+    }
+  }, [answers, language, performance, topic]);
+
+  useEffect(() => {
+    if (!practice || !practiceComplete) return;
+    try {
+      localStorage.setItem(
+        `skillsathi.adaptive-practice.v1:${topic.toLocaleLowerCase()}:${language}`,
+        JSON.stringify({
+          topic,
+          language,
+          completedAt: new Date().toISOString(),
+          score: practiceCorrect,
+          answers: practiceAnswers,
+          concepts: practice.map((question) => question.conceptId),
+        }),
+      );
+    } catch {
+      // Practice progress remains usable when browser storage is unavailable.
+    }
+  }, [language, practice, practiceAnswers, practiceComplete, practiceCorrect, topic]);
+
+  async function requestAdaptive(action: "reteach" | "practice") {
+    setLoading(action);
+    setAdaptiveError(null);
+    try {
+      const response = await fetch("/api/adaptive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          language,
+          topic,
+          concepts: practiceConcepts.map((concept) => ({
+            conceptId: concept.conceptId,
+            conceptName: concept.conceptName,
+            accuracy: concept.accuracy,
+            sufficientEvidence: concept.sufficientEvidence,
+          })),
+          originalQuestions: section.questions.map((question) => question.question),
+        }),
+      });
+      const payload = await response.json() as {
+        reteaching?: z.infer<typeof ReteachResponseSchema>["reteaching"];
+        questions?: z.infer<typeof PracticeQuestionSchema>[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error ?? "Adaptive generation failed.");
+      if (action === "reteach") setReteach({ reteaching: payload.reteaching ?? [] });
+      if (action === "practice") {
+        setPractice(payload.questions ?? null);
+        setPracticeAnswers({});
+      }
+    } catch (caught) {
+      setAdaptiveError(caught instanceof Error ? caught.message : "Adaptive generation failed.");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  function conceptRow(concept: ConceptPerformance) {
+    return (
+      <div className="adaptive-concept-row" key={concept.conceptId}>
+        <strong>{concept.conceptName}</strong>
+        <span>{concept.correct}/{concept.attempted} correct</span>
+        <span>
+          {concept.sufficientEvidence
+            ? `${Math.round(concept.accuracy ?? 0)}% accuracy`
+            : "Insufficient evidence"}
+        </span>
+        {concept.needsImprovement && <b>Needs improvement</b>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="adaptive-results">
+      <h3>Adaptive learning results</h3>
+      <div className="adaptive-actions">
+        <button type="button" className="studio-back" onClick={() => void requestAdaptive("reteach")} disabled={loading !== null}>
+          {loading === "reteach" ? "Preparing…" : "Reteach weak concepts"}
+        </button>
+        <button type="button" className="studio-back" onClick={() => void requestAdaptive("practice")} disabled={loading !== null}>
+          {loading === "practice" ? "Building…" : weak.length ? "Start personalized practice" : "Start challenging practice"}
+        </button>
+      </div>
+      {adaptiveError && <p className="adaptive-error" role="alert">{adaptiveError}</p>}
+      <div className="adaptive-concepts">
+        {performance.length ? performance.map(conceptRow) : <p>No concept metadata was available. Precise concept mastery cannot be calculated.</p>}
+      </div>
+      {weak.length === 0 && performance.length > 0 && <p>No concept met sufficient evidence for a weak-concept recommendation. You can take optional challenging practice.</p>}
+      {reteach && (
+        <div className="adaptive-reteach">
+          {reteach.reteaching.map((item) => {
+            const narration = [
+              item.simpleExplanation,
+              `Why it is important: ${item.importance}`,
+              `Possible misunderstanding: ${item.misunderstanding}`,
+              `Alternative analogy: ${item.analogy}`,
+              `Real-world example: ${item.realWorldExample}`,
+              item.visualExplanation,
+              `Key points: ${item.keyPoints.join(". ")}`,
+            ].filter((value): value is string => typeof value === "string" && value.length > 0).join(". ");
+            return (
+              <article key={item.conceptId}>
+                <h4>{item.conceptName}</h4>
+                <p><strong>Simple explanation:</strong> {item.simpleExplanation}</p>
+                <p><strong>Why important:</strong> {item.importance}</p>
+                <p><strong>Misunderstanding:</strong> {item.misunderstanding}</p>
+                <p><strong>Analogy:</strong> {item.analogy}</p>
+                <p><strong>Real-world example:</strong> {item.realWorldExample}</p>
+                {item.visualExplanation && <p><strong>Visual explanation:</strong> {item.visualExplanation}</p>}
+                <ul>{item.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul>
+                <VoiceTeacher text={narration} languageCode={language === "Telugu" ? "te-IN" : language === "Hindi" ? "hi-IN" : "en-IN"} />
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {practice && (
+        <section className="adaptive-practice">
+          <h3>Personalized practice</h3>
+          {practice.map((question, index) => (
+            <fieldset key={question.id}>
+              <legend>{index + 1}. {question.question}</legend>
+              {question.options.map((option, optionIndex) => (
+                <button
+                  type="button"
+                  className={practiceAnswers[index] === optionIndex ? "selected" : ""}
+                  key={`${question.id}-${optionIndex}`}
+                  onClick={() => setPracticeAnswers((current) => ({ ...current, [index]: optionIndex }))}
+                >
+                  {option}
+                </button>
+              ))}
+              {practiceComplete && <p>{practiceAnswers[index] === question.correctAnswerIndex ? "Correct. " : "Review: "}{question.explanation}</p>}
+            </fieldset>
+          ))}
+          {practiceComplete && (
+            <div className="adaptive-comparison">
+              <strong>Practice score: {practiceCorrect} / 5</strong>
+              {practice.map((question, index) => {
+                const previous = performance.find((concept) => concept.conceptId === question.conceptId);
+                if (!previous) return null;
+                return (
+                  <p key={`comparison-${question.id}`}>
+                    {previous.conceptName}: previous accuracy {previous.sufficientEvidence ? `${Math.round(previous.accuracy ?? 0)}%` : "insufficient evidence"}; practice result {practiceAnswers[index] === question.correctAnswerIndex ? "correct" : "incorrect"}. No improvement claim unless enough evidence is available.
+                  </p>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function GeneratedQuiz({
   section,
   answers,
   setAnswers,
   onProgress,
+  topic,
+  language,
 }: {
   section: Extract<GeneratedSection, { id: "quiz" }>;
   answers: Record<number, number>;
@@ -403,6 +650,8 @@ function GeneratedQuiz({
     quizQuestionCount: 10 | 15 | 20;
     quizAnswers: Record<string, number>;
   }) => void;
+  topic: string;
+  language: LessonLanguage;
 }) {
   const [active, setActive] = useState(0);
   const [reviewIncorrect, setReviewIncorrect] = useState(false);
@@ -489,6 +738,7 @@ function GeneratedQuiz({
             {wrongIndexes.length > 0 && <button type="button" className="studio-back" onClick={() => { setReviewIncorrect(true); setActive(0); }}>Review incorrect answers ({wrongIndexes.length})</button>}
             <button type="button" className="studio-back" onClick={retry}>Retry quiz</button>
           </div>
+          <AdaptiveResults section={section} answers={answers} topic={topic} language={language} />
         </div>
       )}
     </section>
@@ -498,9 +748,11 @@ function GeneratedQuiz({
 function GeneratedFlashcards({
   section,
   topic,
+  onVisibleText,
 }: {
   section: Extract<GeneratedSection, { id: "flashcards" }>;
   topic: string;
+  onVisibleText?: (text: string) => void;
 }) {
   const storageKey = `skillsathi.flashcards.v2:${topic.toLocaleLowerCase()}`;
   const [index, setIndex] = useState(0);
@@ -515,6 +767,10 @@ function GeneratedFlashcards({
     }
   });
   const card = section.cards[order[index]];
+
+  useEffect(() => {
+    onVisibleText?.(revealed ? card.back : card.front);
+  }, [card.back, card.front, onVisibleText, revealed]);
 
   useEffect(() => {
     try {
@@ -634,11 +890,11 @@ export function GeneratedLessonView({
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [followUpBusy, setFollowUpBusy] = useState(false);
   const [studioCollapsed, setStudioCollapsed] = useState(false);
+  const [flashcardNarration, setFlashcardNarration] = useState("");
   const stepBlocks = lesson.blocks.filter((block) => block.type === "steps").length;
   const correctAnswers = Object.entries(answers).filter(
     ([index, answer]) => quizQuestions[Number(index)]?.correctAnswerIndex === answer,
   ).length;
-  const VoiceIcon = CircleHelp;
   const supportsBinarySearch = /binary\s+search/i.test(lesson.topic);
   const supportsBubbleSort = /bubble\s+sort/i.test(lesson.topic);
 
@@ -824,6 +1080,10 @@ export function GeneratedLessonView({
       cachedActiveSection.questions.length !== quizQuestionCount
     ? undefined
     : cachedActiveSection;
+  const activeNarration = activeTab === "flashcards"
+    ? flashcardNarration
+    : sectionNarration(activeGenerated);
+  const ttsLanguage = language === "English" ? "en-IN" : language === "Telugu" ? "te-IN" : "hi-IN";
 
   return (
     <section className="learning-studio wrap">
@@ -832,7 +1092,7 @@ export function GeneratedLessonView({
           <ArrowLeft aria-hidden="true" /> {labels.backHome}
         </button>
         <div className="studio-top-actions">
-          <span className="voice-coming"><VoiceIcon aria-hidden="true" /> {labels.voiceUpcoming}</span>
+          <VoiceTeacher key={`${ttsLanguage}-${activeTab}`} text={activeNarration} languageCode={ttsLanguage} />
           <button
             type="button"
             className={bookmarked ? "studio-bookmark saved" : "studio-bookmark"}
@@ -1115,10 +1375,12 @@ export function GeneratedLessonView({
             answers={answers}
             setAnswers={setAnswers}
             onProgress={onProgress}
+            topic={lesson.topic}
+            language={language}
           />
         )}
         {activeGenerated?.id === "flashcards" && (
-          <GeneratedFlashcards section={activeGenerated} topic={lesson.topic} />
+          <GeneratedFlashcards section={activeGenerated} topic={lesson.topic} onVisibleText={setFlashcardNarration} />
         )}
         {activeGenerated?.id === "projects" && (
           <section className="studio-section">
