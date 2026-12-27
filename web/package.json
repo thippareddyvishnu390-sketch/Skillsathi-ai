@@ -27,6 +27,7 @@
     "@types/react-dom": "^19.3.0",
     "@xyflow/react": "^13.1.0",
     "class-variance-authority": "^0.7.1",
+    "driver.js": "^1.14.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",

@@ -319,6 +319,8 @@ export default function Home() {
             <label className="language">
               <Globe size={19} />
               <select
+                id="global-language-select"
+                data-tour="language-select"
                 aria-label={labels.language}
                 value={lang}
                 onChange={(event) => {
@@ -331,6 +333,7 @@ export default function Home() {
               </select>
               <ChevronDown size={16} />
             </label>
+            <button type="button" className="tour-nav-button" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "roadmap" } }))}>{labels.takeTour}</button>
           </div>
         </header>
         <section className="wrap roadmap-page">
@@ -357,14 +360,20 @@ export default function Home() {
           <nav className={open ? "open" : ""} onClick={() => toggle(false)}>
             <a href="#home" className={view === "home" ? "active" : ""}>{labels.home}</a>
             <a href="#explore">{labels.explore}</a>
-            <Link href="/documents">Documents</Link>
-            <a href="#roadmap-intro">{labels.roadmap}</a>
+            <Link href="/documents" data-tour="nav-documents">Documents</Link>
+            <a href="#roadmap-intro" data-tour="nav-roadmap">{labels.roadmap}</a>
             <a href="#voice">{labels.voice}</a>
+            <button type="button" className="tour-nav-button" onClick={(event) => {
+              event.stopPropagation();
+              window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "main" } }));
+            }}>{labels.takeTour}</button>
           </nav>
           <div className="header-actions">
             <label className="language">
               <Globe size={19} />
               <select
+                id="global-language-select"
+                data-tour="language-select"
                 aria-label={labels.language}
                 value={lang}
                 onChange={(event) => {
@@ -378,12 +387,12 @@ export default function Home() {
               <ChevronDown size={16} />
             </label>
             <Button asChild>
-              <a href="#dashboard" aria-label={labels.dashboard}>
+              <a href="#dashboard" data-tour="nav-dashboard" aria-label={labels.dashboard}>
                 <LayoutDashboard size={19} />
                 <span className="dashText">{labels.dashboard}</span>
               </a>
             </Button>
-            <button className="mobile" aria-label="Menu" aria-expanded={open} onClick={() => toggle(!open)}>
+            <button className="mobile" data-tour="mobile-menu" aria-label="Menu" aria-expanded={open} onClick={() => toggle(!open)}>
               {open ? <X /> : <Menu />}
             </button>
           </div>
@@ -422,7 +431,7 @@ export default function Home() {
             onProgress={updateProgress}
           />
         ) : isDashboard ? (
-          <section className="wrap dashboard-page">
+          <section className="wrap dashboard-page" data-tour="dashboard-section">
             <aside className="dashboard-nav">
               <a href="#dashboard" className={view === "dashboard" ? "yellow" : ""}><BookOpen /> {labels.dashboard}</a>
               <a href="#completed" className={view === "completed" ? "yellow" : ""}><GraduationCap /> {labels.completed}</a>
@@ -561,6 +570,7 @@ export default function Home() {
                   <div className="topic-entry">
                     <input
                       id="learning-topic"
+                      data-tour="topic-input"
                       disabled={busy}
                       aria-label={labels.topicPlaceholder}
                       maxLength={120}
@@ -589,7 +599,7 @@ export default function Home() {
                       }}
                     />
                   </div>
-                  <div className="mode-row">
+                  <div className="mode-row" data-tour="learning-modes">
                     <span>{labels.modeLabel}</span>
                     <div className="mode-options" role="group" aria-label={labels.modeLabel}>
                       {([
@@ -614,6 +624,7 @@ export default function Home() {
                     <label htmlFor="learning-difficulty">{labels.difficultyLabel}</label>
                     <select
                       id="learning-difficulty"
+                      data-tour="difficulty-select"
                       disabled={busy}
                       value={difficulty}
                       onChange={(event) => {
@@ -629,7 +640,7 @@ export default function Home() {
                     </select>
                   </div>
                   <div className="lesson-submit-row">
-                    <Button disabled={busy}>
+                    <Button data-tour="generate-lesson" disabled={busy}>
                       {busy ? <><LoaderCircle className="animate-spin" /> {labels.generating}</> : <><Sparkles size={20} /> {labels.generate}</>}
                     </Button>
                   </div>
@@ -644,7 +655,7 @@ export default function Home() {
               </div>
             </section>
 
-            <section id="explore" className="wrap blockSection categories-section">
+            <section id="explore" className="wrap blockSection categories-section" data-tour="explore-section">
               <div className="section-heading">
                 <div><span className="eyebrow"><Sparkles size={16} /> Start anywhere</span><h2>{labels.categories}</h2></div>
                 <p>{labels.categoriesText}</p>
@@ -695,7 +706,7 @@ export default function Home() {
               </div>
             </section>
 
-            <section id="roadmap-intro" className="wrap blockSection feature-split roadmap-section">
+            <section id="roadmap-intro" className="wrap blockSection feature-split roadmap-section" data-tour="roadmap-preview">
               <div className="roadmap-graphic box">
                 <span className="roadmap-graphic-title"><Rocket /> Your learning goal</span>
                 {["Build the foundations", "Practice the essentials", "Put it to work"].map((item, index) => (
@@ -706,7 +717,7 @@ export default function Home() {
                 <span className="eyebrow">Personalized learning</span>
                 <h2>{labels.roadmapTitle}</h2>
                 <p>{labels.roadmapText}</p>
-                <Button asChild><a href="#roadmap">Generate my roadmap<ArrowRight /></a></Button>
+                <Button asChild><a href="#roadmap" data-tour="roadmap-preview-action">Generate my roadmap<ArrowRight /></a></Button>
               </div>
             </section>
 
@@ -721,7 +732,7 @@ export default function Home() {
                   document.getElementById("learning-topic")?.focus();
                 }}><GraduationCap /> Start Voice Learning</a></Button>
               </div>
-              <div className="voice-card box voice-card-functional" aria-label="Voice learning preview">
+              <div className="voice-card box voice-card-functional" data-tour="bulbul-preview" aria-label="Voice learning preview">
                 <VoiceTeacher
                   key={selectedLanguage}
                   text={

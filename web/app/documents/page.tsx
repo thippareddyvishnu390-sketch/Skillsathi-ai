@@ -292,20 +292,21 @@ export default function DocumentsPage() {
   return (
     <main className="document-learning-page wrap">
       <Link href="/" className="studio-back"><ArrowLeft /> Back home</Link>
+      <button type="button" className="studio-back" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "documents" } }))}>Take a Tour</button>
       <section className="document-hero box">
         <span className="eyebrow"><FileText /> Document Learning Studio</span>
         <h1>Turn study PDFs into grounded lessons.</h1>
         <p>Upload notes or syllabus material, choose a chapter, then create a lesson from the document excerpt.</p>
       </section>
-      <section className="document-card box">
+      <section className="document-card box" data-tour="document-content">
         <label className="document-upload">
           <Upload />
           <span>{file ? file.name : "Choose PDF (maximum 4 MB)"}</span>
           <input type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
         <div className="document-settings">
-          <label>Document language<select value={documentLanguage} onChange={(event) => setDocumentLanguage(event.target.value)}><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option></select></label>
-          <label>Lesson language<select value={language} onChange={(event) => setLanguage(event.target.value as LessonLanguage)}><option>English</option><option>Telugu</option><option>Hindi</option></select></label>
+          <label>Document language<select data-tour="document-settings" value={documentLanguage} onChange={(event) => setDocumentLanguage(event.target.value)}><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option></select></label>
+          <label>Lesson language<select data-tour="document-language" value={language} onChange={(event) => setLanguage(event.target.value as LessonLanguage)}><option>English</option><option>Telugu</option><option>Hindi</option></select></label>
           <label>Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
         </div>
         <div className="document-actions">
@@ -327,13 +328,13 @@ export default function DocumentsPage() {
               try { localStorage.removeItem(DOCUMENT_SESSION_KEY); } catch {}
             }}>Clear locally saved document content</button>
           <label>Chapter or topic
-            <select value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)}>
+            <select data-tour="document-chapter" value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)}>
               {topicOptions.map((topic) => <option key={topic} value={topic}>{topic}</option>)}
             </select>
           </label>
           {translationError && <p role="alert">{translationError}</p>}
           {translatingBlocks && <p role="status">Translating extracted text…</p>}
-          <div className="document-preview">{(displayBlocks.length ? displayBlocks : blocks).slice(0, 40).map((block, index) => block.heading ? <h3 key={index}>{block.heading}</h3> : <p key={index}>{block.text}</p>)}</div>
+          <div className="document-preview" data-tour="document-preview">{(displayBlocks.length ? displayBlocks : blocks).slice(0, 40).map((block, index) => block.heading ? <h3 key={index}>{block.heading}</h3> : <p key={index}>{block.text}</p>)}</div>
           <button type="button" className="document-primary" disabled={submitting} onClick={() => void generateLesson()}>Generate document-grounded lesson</button>
         </section>
       )}

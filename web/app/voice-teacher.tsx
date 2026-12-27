@@ -173,7 +173,7 @@ export function VoiceTeacher({
 
   return (
     <section className="voice-teacher">
-      <button type="button" className="voice-teacher-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+      <button type="button" data-tour="bulbul-voice" className="voice-teacher-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
         <span>Listen to this section</span>
         <ChevronDown aria-hidden="true" />
       </button>

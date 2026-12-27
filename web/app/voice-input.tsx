@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 type Props = {
   languageCode: string;
+  variant?: "topic" | "roadmap";
   labels: {
     ask: string;
     tap: string;
@@ -51,7 +52,7 @@ function filenameForMimeType(mimeType: string) {
   }
 }
 
-export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLanguage }: Props) {
+export function VoiceInput({ languageCode, variant = "topic", labels, onTranscript, onDetectedLanguage }: Props) {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -335,7 +336,7 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
   }
 
   return (
-    <div className="voice-input">
+    <div className={`voice-input voice-input-${variant}`}>
       {recording ? (
         <div className="recording-panel" aria-live="polite">
           <div className="recording-top">
@@ -352,10 +353,10 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
         </div>
       ) : (
         <div className="topic-voice-controls">
-          <button type="button" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
+          <button type="button" data-tour="voice-microphone" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
             <Mic size={20} />
           </button>
-          <button type="button" className="mobile-voice-button" onClick={() => void start()} disabled={transcribing} aria-label={labels.ask}>
+          <button type="button" data-tour="voice-microphone" className="mobile-voice-button" onClick={() => void start()} disabled={transcribing} aria-label={labels.ask}>
             <span className="mobile-voice-icon"><Mic size={22} /></span>
             <span className="mobile-voice-text">
               <strong>{labels.ask}</strong>

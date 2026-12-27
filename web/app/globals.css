@@ -131,6 +131,82 @@ button,
 select {
   cursor: pointer;
 }
+.tour-nav-button {
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #ffda39;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 850;
+  box-shadow: 2px 2px var(--ink);
+  white-space: nowrap;
+}
+.onboarding-welcome-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(21, 21, 18, 0.72);
+}
+.onboarding-welcome {
+  position: relative;
+  width: min(520px, 100%);
+  background: #fffaf0;
+  padding: 28px;
+  text-align: left;
+}
+.onboarding-welcome h2 {
+  margin: 0 0 10px;
+}
+.onboarding-welcome p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+.onboarding-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-right: 30px;
+}
+.onboarding-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: white;
+  font-size: 22px;
+  line-height: 1;
+}
+.skillsathi-tour {
+  border: 3px solid #151512 !important;
+  border-radius: 10px !important;
+  background: #fffaf0 !important;
+  box-shadow: 5px 5px #151512 !important;
+  color: #151512 !important;
+  font-family: inherit;
+}
+.skillsathi-tour .driver-popover-title {
+  color: #151512;
+  font-family: var(--heading);
+}
+.skillsathi-tour button {
+  border: 2px solid #151512;
+  border-radius: 7px;
+  background: #ffda39;
+  color: #151512;
+  font-weight: 850;
+}
+.roadmap-tour-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 :disabled {
   opacity: 0.6;
   cursor: default;
@@ -2182,6 +2258,75 @@ summary:focus-visible {
 }
 .voice-input {
   display: contents;
+}
+.voice-input-roadmap {
+  display: block;
+  width: 100%;
+}
+.roadmap-goal-voice {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.roadmap-goal-voice > strong {
+  font-size: 14px;
+}
+.roadmap-goal-voice > p {
+  margin: 0;
+  color: #59554c;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.voice-input-roadmap .topic-voice-controls {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  justify-self: stretch;
+  grid-column: 1;
+}
+.voice-input-roadmap .microphone-button {
+  display: none;
+}
+.voice-input-roadmap .mobile-voice-button {
+  width: 100%;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #54e0c9;
+  box-shadow: 3px 3px var(--ink);
+  text-align: left;
+}
+.voice-input-roadmap .voice-language-support {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.voice-input-roadmap .mobile-voice-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: white;
+}
+.voice-input-roadmap .mobile-voice-text {
+  min-width: 0;
+  display: grid;
+}
+.voice-input-roadmap .mobile-voice-text strong {
+  font-size: 15px;
+}
+.voice-input-roadmap .mobile-voice-text small {
+  margin-top: 2px;
+  font-size: 12px;
 }
 .topic-voice-controls {
   display: flex;

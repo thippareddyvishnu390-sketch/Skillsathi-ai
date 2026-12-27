@@ -15,6 +15,16 @@ Open <http://localhost:3000>. Set `SARVAM_API_KEY` in `web/.env.local` before re
 
 Enter an open-ended topic, select English, Telugu, or Hindi, choose a difficulty and learning mode, and generate a lesson. Lessons and quiz answers are saved in browser local storage; existing saved lessons are migrated when read. Bookmarks are local to this browser. A binary-search topic also offers a fixed, interactive search simulation. Roadmap generation and voice explanations remain upcoming.
 
+The Personalized Roadmap Studio's learning-goal field includes the existing Saaras voice input. It uses automatic silence detection, recording status/waveform, cancellation and transcription, and fills the editable 180-character goal field. The selected roadmap output language is not changed by voice recognition/detected language callbacks.
+
+## Guided onboarding
+
+The application includes a Driver.js main tour and contextual tours for the Learning Studio, Roadmap Studio and Document Learning. A welcome dialog appears only for a first unseen visit unless “Don’t Show Again” is selected; skip, close and tour completion preferences are stored locally. Header/mobile navigation include a permanent localized “Take a Tour” replay option. Tours spotlight existing elements, handle missing targets safely and never start AI requests, recording or playback.
+
+Tour steps target visible, stable `data-tour` attributes on rendered controls rather than display-wrapper containers. Driver.js scrolls targets into view and uses responsive side/bottom popover placement; hidden, missing or unmounted targets are skipped.
+
+When a main-tour feature has a homepage section, the tour scrolls to that section before spotlighting its preview card or action (for example `#roadmap-intro` and `#voice`) instead of relying on a header navigation link.
+
 Generated lessons use an 11-section explorer. Desktop layouts retain the Neo-Brutalist sidebar navigation; mobile layouts use a full-width, yellow, strongly bordered section dropdown with the section count, current section number, helper text, and prominent chevron. The labels are localized in English, Telugu, and Hindi, and the control supports native keyboard and touch interaction.
 
 ## Multilingual Mayura translation

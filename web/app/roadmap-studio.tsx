@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check, LoaderCircle, Save } from "lucide-react";
 import { RoadmapSchema, type Roadmap } from "./lib/roadmap-schema";
 import { translateEducationalObject, type MayuraLanguage } from "./lib/mayura";
+import { VoiceInput } from "./voice-input";
 import { z } from "zod";
 
 type Props = {
@@ -51,6 +52,11 @@ const uiCopy = {
     translateRoadmap: "Translate roadmap",
     translatingRoadmap: "Translating roadmap…",
     translationFailed: "Roadmap translation failed. The original roadmap is still shown.",
+    speakGoal: "Speak your learning goal",
+    voiceInstructions: "Tap the microphone, speak clearly, then review or edit the goal before generating.",
+    voiceAsk: "Speak your learning goal",
+    voiceTap: "Tap to speak",
+    voiceLanguages: "English • Telugu • Hindi",
   },
   Telugu: {
     title: "వ్యక్తిగత అభ్యాస మార్గం రూపొందించండి",
@@ -88,6 +94,11 @@ const uiCopy = {
     translateRoadmap: "మార్గాన్ని అనువదించండి",
     translatingRoadmap: "మార్గం అనువదిస్తోంది…",
     translationFailed: "మార్గం అనువాదం విఫలమైంది. అసలు మార్గం చూపబడుతుంది.",
+    speakGoal: "మీ అభ్యాస లక్ష్యాన్ని మాట్లాడండి",
+    voiceInstructions: "మైక్రోఫోన్ నొక్కి స్పష్టంగా మాట్లాడండి, తర్వాత మార్గాన్ని రూపొందించడానికి ముందు లక్ష్యాన్ని చూసి సవరించండి.",
+    voiceAsk: "మీ అభ్యాస లక్ష్యాన్ని మాట్లాడండి",
+    voiceTap: "మాట్లాడడానికి నొక్కండి",
+    voiceLanguages: "ఇంగ్లీష్ • తెలుగు • హిందీ",
   },
   Hindi: {
     title: "अपना व्यक्तिगत रोडमैप बनाएँ",
@@ -125,6 +136,11 @@ const uiCopy = {
     translateRoadmap: "रोडमैप का अनुवाद करें",
     translatingRoadmap: "रोडमैप का अनुवाद हो रहा है…",
     translationFailed: "रोडमैप अनुवाद विफल रहा। मूल रोडमैप अभी दिखाया गया है।",
+    speakGoal: "अपना सीखने का लक्ष्य बोलें",
+    voiceInstructions: "माइक टैप करें, स्पष्ट बोलें, फिर रोडमैप बनाने से पहले लक्ष्य देखें या संपादित करें।",
+    voiceAsk: "अपना सीखने का लक्ष्य बोलें",
+    voiceTap: "बोलने के लिए टैप करें",
+    voiceLanguages: "अंग्रेज़ी • तेलुगु • हिन्दी",
   },
 } as const;
 
@@ -270,11 +286,24 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
   return (
     <div className="roadmap-studio">
       <section className="roadmap-generator box">
-        <h2>{copy.title}</h2>
+        <div className="roadmap-tour-heading">
+          <h2>{copy.title}</h2>
+          <button type="button" className="studio-back" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "roadmap" } }))}>{initialLanguage === "Telugu" ? "టూర్ తీసుకోండి" : initialLanguage === "Hindi" ? "टूर लें" : "Take a Tour"}</button>
+        </div>
         <div className="roadmap-form-grid">
           <label className="roadmap-goal">{copy.goal}
-            <input value={goal} maxLength={180} onChange={(event) => setGoal(event.target.value)} placeholder={copy.goalPlaceholder} />
+            <input data-tour="roadmap-goal" value={goal} maxLength={180} onChange={(event) => setGoal(event.target.value)} placeholder={copy.goalPlaceholder} />
           </label>
+          <div className="roadmap-goal-voice">
+            <strong>{copy.speakGoal}</strong>
+            <p>{copy.voiceInstructions}</p>
+            <VoiceInput
+              variant="roadmap"
+              languageCode={language === "Telugu" ? "te-IN" : language === "Hindi" ? "hi-IN" : "en-IN"}
+              labels={{ ask: copy.voiceAsk, tap: copy.voiceTap, languages: copy.voiceLanguages }}
+              onTranscript={(transcript) => setGoal(transcript.slice(0, 180))}
+            />
+          </div>
           <label>{copy.skillLevel}
             <select value={skillLevel} onChange={(event) => setSkillLevel(event.target.value)}>
               <option value="Beginner">{copy.beginner}</option><option value="Intermediate">{copy.intermediate}</option><option value="Advanced">{copy.advanced}</option>
@@ -291,7 +320,7 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
             </select>
           </label>
           <label>{copy.preferredLanguage}
-            <select value={language} onChange={(event) => setLanguage(event.target.value as typeof language)}>
+            <select data-tour="roadmap-language" value={language} onChange={(event) => setLanguage(event.target.value as typeof language)}>
               <option value="English">{initialLanguage === "Telugu" ? "ఇంగ్లీష్" : initialLanguage === "Hindi" ? "अंग्रेज़ी" : "English"}</option>
               <option value="Telugu">{initialLanguage === "Telugu" ? "తెలుగు" : initialLanguage === "Hindi" ? "तेलुगु" : "Telugu"}</option>
               <option value="Hindi">{initialLanguage === "Telugu" ? "హిందీ" : initialLanguage === "Hindi" ? "हिन्दी" : "Hindi"}</option>

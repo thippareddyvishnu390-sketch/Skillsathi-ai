@@ -551,7 +551,7 @@ function AdaptiveResults({
   }
 
   return (
-    <div className="adaptive-results">
+    <div className="adaptive-results" data-tour="adaptive-learning">
       <h3>Adaptive learning results</h3>
       <div className="adaptive-actions">
         <button type="button" className="studio-back" onClick={() => void requestAdaptive("reteach")} disabled={loading !== null}>
@@ -800,7 +800,7 @@ function GeneratedFlashcards({
   return (
     <section className="studio-section">
       <h3>{section.title}</h3>
-      <div className="flashcard-actions">
+      <div className="flashcard-actions" data-tour="flashcards">
         <span>Card {index + 1} of {section.cards.length} · {Object.values(progress).filter((value) => value === "known").length} known · {Object.values(progress).filter((value) => value === "practice").length} to practice</span>
         <button type="button" className="studio-back" onClick={shuffle}>Shuffle deck</button>
       </div>
@@ -1171,6 +1171,7 @@ export function GeneratedLessonView({
           <ArrowLeft aria-hidden="true" /> {labels.backHome}
         </button>
         <div className="studio-top-actions">
+          <button type="button" className="studio-back" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "lesson" } }))}>Take a Tour</button>
           <VoiceTeacher key={`${ttsLanguage}-${activeTab}`} text={activeNarration} languageCode={ttsLanguage} />
           <button
             type="button"
@@ -1239,7 +1240,7 @@ export function GeneratedLessonView({
         </div>
         <p>{labels.sectionHelper}</p>
       </div>
-      <label className="studio-mobile-section">
+      <label className="studio-mobile-section" data-tour="lesson-sections-mobile">
         <span className="studio-mobile-heading">{labels.exploreLessonSections}</span>
         <span className="studio-mobile-meta">
           <span>{labels.sectionsCount}</span>
@@ -1257,7 +1258,7 @@ export function GeneratedLessonView({
           <ChevronDown aria-hidden="true" />
         </span>
       </label>
-      <nav className="studio-tabs" aria-label={labels.lessonSections} role="tablist">
+      <nav className="studio-tabs" data-tour="lesson-sections" aria-label={labels.lessonSections} role="tablist">
         {tabs.map(([tab, title]) => (
           <button
             key={tab}
@@ -1314,7 +1315,7 @@ export function GeneratedLessonView({
         tabIndex={0}
       >
         {activeTab === "quiz" && (
-          <label className="quiz-count-select">
+          <label className="quiz-count-select" data-tour="quiz">
             Questions
             <select
               value={quizQuestionCount}
