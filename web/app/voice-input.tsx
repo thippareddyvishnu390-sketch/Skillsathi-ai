@@ -5,6 +5,11 @@ import { useEffect, useRef, useState } from "react";
 
 type Props = {
   languageCode: string;
+  labels: {
+    ask: string;
+    tap: string;
+    languages: string;
+  };
   onTranscript: (transcript: string) => void;
   onDetectedLanguage?: (code: string | null) => void;
 };
@@ -46,7 +51,7 @@ function filenameForMimeType(mimeType: string) {
   }
 }
 
-export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: Props) {
+export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLanguage }: Props) {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -257,10 +262,18 @@ export function VoiceInput({ languageCode, onTranscript, onDetectedLanguage }: P
           </div>
         </div>
       ) : (
-        <div className="voice-controls">
+        <div className="topic-voice-controls">
           <button type="button" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
             <Mic size={20} />
           </button>
+          <button type="button" className="mobile-voice-button" onClick={() => void start()} disabled={transcribing} aria-label={labels.ask}>
+            <span className="mobile-voice-icon"><Mic size={22} /></span>
+            <span className="mobile-voice-text">
+              <strong>{labels.ask}</strong>
+              <small>{labels.tap}</small>
+            </span>
+          </button>
+          <span className="voice-language-support">{labels.languages}</span>
         </div>
       )}
       {transcribing && <p className="voice-status" role="status">Transcribing…</p>}

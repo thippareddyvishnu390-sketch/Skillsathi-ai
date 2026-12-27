@@ -257,6 +257,18 @@ export default function Home() {
     return () => window.removeEventListener("hashchange", route);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        toggle(false);
+        document.querySelector<HTMLButtonElement>(".mobile")?.focus();
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
+
   const isDashboard = view === "dashboard" || view === "completed";
   const sampleId = Number(view.at(-1)) || 0;
   const sampleLesson = lessons[sampleId];
@@ -515,6 +527,11 @@ export default function Home() {
                     />
                     <VoiceInput
                       languageCode={selectedLanguage === "Telugu" ? "te-IN" : selectedLanguage === "Hindi" ? "hi-IN" : "en-IN"}
+                      labels={{
+                        ask: labels.voiceAsk,
+                        tap: labels.voiceTap,
+                        languages: labels.voiceLanguages,
+                      }}
                       onTranscript={(transcript) => {
                         type(transcript);
                         report(null);

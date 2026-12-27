@@ -373,6 +373,7 @@ aside .yellow {
     padding: 22px;
     border-block: var(--line);
     justify-content: center;
+    z-index: 50;
   }
   .mobile {
     display: block;
@@ -2123,7 +2124,7 @@ summary:focus-visible {
 .voice-input {
   display: contents;
 }
-.voice-controls {
+.topic-voice-controls {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2143,6 +2144,10 @@ summary:focus-visible {
 }
 .microphone-button:hover { background: #b9ef8a; }
 .microphone-button:disabled { opacity: .55; cursor: wait; }
+.mobile-voice-button,
+.voice-language-support {
+  display: none;
+}
 .recording-panel {
   width: 100%;
   max-width: 520px;
@@ -3716,9 +3721,6 @@ summary:focus-visible {
   .workflow-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .header-inner nav.open {
-    top: calc(100% + 1px);
-  }
   .hero-grid {
     gap: 20px 25px;
   }
@@ -3849,13 +3851,63 @@ summary:focus-visible {
     display: grid;
     grid-template-columns: 1fr;
   }
+  .topic-entry > input {
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
   .topic-entry > input,
   .topic-entry .voice-input {
     width: 100%;
   }
-  .voice-controls {
+  .topic-voice-controls {
     grid-column: 1;
-    justify-content: space-between;
+    width: 100%;
+    display: grid;
+    justify-content: stretch;
+  }
+  .microphone-button {
+    display: none;
+  }
+  .mobile-voice-button {
+    width: 100%;
+    min-height: 68px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background: #54e0c9;
+    box-shadow: 3px 3px var(--ink);
+    text-align: left;
+  }
+  .mobile-voice-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: white;
+  }
+  .mobile-voice-text {
+    min-width: 0;
+    display: grid;
+  }
+  .mobile-voice-text strong {
+    font-size: 15px;
+  }
+  .mobile-voice-text small {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .voice-language-support {
+    display: block;
+    margin-top: 7px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
   }
   .recording-panel {
     max-width: 100%;
