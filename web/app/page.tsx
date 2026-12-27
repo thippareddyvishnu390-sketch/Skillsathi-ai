@@ -365,7 +365,10 @@ export default function Home() {
             <a href="#voice">{labels.voice}</a>
             <button type="button" className="tour-nav-button" onClick={(event) => {
               event.stopPropagation();
-              window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "main" } }));
+              toggle(false);
+              window.setTimeout(() => {
+                window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "main" } }));
+              }, 220);
             }}>{labels.takeTour}</button>
           </nav>
           <div className="header-actions">

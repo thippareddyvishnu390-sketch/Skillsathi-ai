@@ -21,6 +21,8 @@ The Personalized Roadmap Studio's learning-goal field includes the existing Saar
 
 The application includes a Driver.js main tour and contextual tours for the Learning Studio, Roadmap Studio and Document Learning. A welcome dialog appears only for a first unseen visit unless “Don’t Show Again” is selected; skip, close and tour completion preferences are stored locally. Header/mobile navigation include a permanent localized “Take a Tour” replay option. Tours spotlight existing elements, handle missing targets safely and never start AI requests, recording or playback.
 
+The welcome preference check runs after client hydration and only presents the dialog for a first-time browser with no completed/dismissed preference. Mobile “Take a Tour” closes the hamburger menu and waits for menu/target rendering before Driver.js starts.
+
 Tour steps target visible, stable `data-tour` attributes on rendered controls rather than display-wrapper containers. Driver.js scrolls targets into view and uses responsive side/bottom popover placement; hidden, missing or unmounted targets are skipped.
 
 When a main-tour feature has a homepage section, the tour scrolls to that section before spotlighting its preview card or action (for example `#roadmap-intro` and `#voice`) instead of relying on a header navigation link.

@@ -242,34 +242,37 @@ export default function OnboardingProvider({ children }: { children: React.React
       ];
     }
 
-    const filtered = existingSteps(steps);
-    if (!filtered.length) return;
-    const driverInstance = driver({
-      animate: true,
-      smoothScroll: true,
-      allowClose: true,
-      allowScroll: true,
-      disableActiveInteraction: true,
-      overlayColor: "#151512",
-      overlayOpacity: 0.72,
-      stagePadding: 8,
-      stageRadius: 8,
-      scrollIntoView: { block: "center", inline: "center" },
-      popoverClass: "skillsathi-tour",
-      showButtons: ["previous", "next", "close"],
-      showProgress: true,
-      nextBtnText: copy.next,
-      prevBtnText: copy.back,
-      doneBtnText: copy.finish,
-      closeBtnLabel: copy.skip,
-      skipMissingElement: true,
-      steps: filtered,
-      onDestroyed: () => {
-        activeTour.current = null;
-      },
-    });
-    activeTour.current = driverInstance;
-    driverInstance.drive();
+    const launch = () => {
+      const filtered = existingSteps(steps);
+      if (!filtered.length) return;
+      const driverInstance = driver({
+        animate: true,
+        smoothScroll: true,
+        allowClose: true,
+        allowScroll: true,
+        disableActiveInteraction: true,
+        overlayColor: "#151512",
+        overlayOpacity: 0.72,
+        stagePadding: 8,
+        stageRadius: 8,
+        scrollIntoView: { block: "center", inline: "center" },
+        popoverClass: "skillsathi-tour",
+        showButtons: ["previous", "next", "close"],
+        showProgress: true,
+        nextBtnText: copy.next,
+        prevBtnText: copy.back,
+        doneBtnText: copy.finish,
+        closeBtnLabel: copy.skip,
+        skipMissingElement: true,
+        steps: filtered,
+        onDestroyed: () => {
+          activeTour.current = null;
+        },
+      });
+      activeTour.current = driverInstance;
+      driverInstance.drive();
+    };
+    window.requestAnimationFrame(() => window.requestAnimationFrame(launch));
   }, [copy]);
 
   useEffect(() => {
@@ -283,24 +286,23 @@ export default function OnboardingProvider({ children }: { children: React.React
 
   useEffect(() => {
     if (welcomeStarted.current) return;
-    const hash = window.location.hash;
-    if (hash.startsWith("#lesson-session-") || localStorage.getItem(ACTIVE_SESSION_KEY)) {
-      welcomeStarted.current = true;
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(WELCOME_KEY);
-      const prefs = raw ? JSON.parse(raw) as { seen?: boolean; dontShow?: boolean } : null;
-      if (!prefs?.seen && !prefs?.dontShow) {
-        welcomeStarted.current = true;
-        const timeout = window.setTimeout(() => setWelcomeOpen(true), 350);
-        return () => window.clearTimeout(timeout);
+    welcomeStarted.current = true;
+    const timeout = window.setTimeout(() => {
+      const hash = window.location.hash;
+      if (hash.startsWith("#lesson-session-") || localStorage.getItem(ACTIVE_SESSION_KEY)) return;
+      try {
+        const raw = localStorage.getItem(WELCOME_KEY);
+        if (!raw) {
+          setWelcomeOpen(true);
+          return;
+        }
+        const prefs = JSON.parse(raw) as { seen?: boolean; dontShow?: boolean };
+        if (!prefs.seen && !prefs.dontShow) setWelcomeOpen(true);
+      } catch {
+        setWelcomeOpen(true);
       }
-    } catch {
-      welcomeStarted.current = true;
-      const timeout = window.setTimeout(() => setWelcomeOpen(true), 350);
-      return () => window.clearTimeout(timeout);
-    }
+    }, 350);
+    return () => window.clearTimeout(timeout);
   }, []);
 
   return (
