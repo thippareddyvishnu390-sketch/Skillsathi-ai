@@ -11,6 +11,11 @@ SkillSathi AI is a multilingual visual-learning studio for the Sarvam AI Year-En
 - A predefined binary-search simulation, follow-up questions, bookmarks, and browser-local learning history.
 - A current-fact safety response when live verification is unavailable.
 - Clearly labeled sample lessons that do not use the API.
+- Improved lesson navigation with an accessible 11-section selector, localized section explorer labels, and a prominent mobile dropdown while preserving the desktop sidebar.
+- Shared, persisted English/Telugu/Hindi language preferences with local static dictionaries and on-demand Mayura (`mayura:v1`) translation for generated lesson, roadmap, and document content. The secure `/api/translate` route validates input/output, splits text near the 1,000-character limit, bounds concurrency, caches results, and retains original content on failure.
+- Learning sessions, lesson section responses and quiz state use URL/local-storage restoration; roadmaps persist active state and document extracted text can be restored locally (PDF uploads are not stored). Restoring is validated and never regenerates saved AI content automatically.
+- React/scroll stability: learning-history snapshots are memoized, lesson route restoration compares content before updating state, translation responses are cancelled when stale, and hash navigation scrolls only for actual hash/page changes rather than typing or persistence updates.
+- Homepage voice input with Web Audio voice activity detection: recording starts on tap, automatically stops after approximately 1.8 seconds of silence following speech, and cancels silently without sending audio if no speech is detected within 10 seconds. Manual stop/cancel controls remain available, and the existing 30-second limit is preserved.
 
 The lesson API key stays server-side. Generated content is validated with Zod; model-generated HTML, SVG, and code are never executed. Roadmap generation and voice explanations remain upcoming; arbitrary simulations and adaptive learning are not implemented.
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import {
   LessonSchema,
   learningModes,
@@ -196,12 +196,14 @@ function readHistorySnapshot() {
 
 export function useLearningHistory() {
   const snapshot = useSyncExternalStore(subscribe, readHistorySnapshot, () => "[]");
-  try {
-    const parsed = LearningHistorySchema.safeParse(JSON.parse(snapshot));
-    return parsed.success ? parsed.data : [];
-  } catch {
-    return [];
-  }
+  return useMemo(() => {
+    try {
+      const parsed = LearningHistorySchema.safeParse(JSON.parse(snapshot));
+      return parsed.success ? parsed.data : [];
+    } catch {
+      return [];
+    }
+  }, [snapshot]);
 }
 
 function readLanguageSnapshot() {

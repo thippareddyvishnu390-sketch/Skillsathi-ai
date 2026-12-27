@@ -15,6 +15,22 @@ Open <http://localhost:3000>. Set `SARVAM_API_KEY` in `web/.env.local` before re
 
 Enter an open-ended topic, select English, Telugu, or Hindi, choose a difficulty and learning mode, and generate a lesson. Lessons and quiz answers are saved in browser local storage; existing saved lessons are migrated when read. Bookmarks are local to this browser. A binary-search topic also offers a fixed, interactive search simulation. Roadmap generation and voice explanations remain upcoming.
 
+Generated lessons use an 11-section explorer. Desktop layouts retain the Neo-Brutalist sidebar navigation; mobile layouts use a full-width, yellow, strongly bordered section dropdown with the section count, current section number, helper text, and prominent chevron. The labels are localized in English, Telugu, and Hindi, and the control supports native keyboard and touch interaction.
+
+## Multilingual Mayura translation
+
+The app shares the existing persisted language preference and localizes static interface copy in English, Telugu, and Hindi. Generated lesson and roadmap content uses the secure `/api/translate` route and Sarvam Mayura (`mayura:v1`) on demand. Translations preserve original records, identifiers, progress, formulas, code, and structural connections; if translation fails, original content remains displayed. Requests are Zod-validated, split at natural boundaries around the 1,000-character limit, bounded for concurrency, cached, and rate-protected. Roadmaps can be translated without regeneration, and document extracted text can be translated while the original document is retained. Voice playback follows the displayed content language and stale audio should be stopped when language changes.
+
+Mayura live API behavior depends on valid `SARVAM_API_KEY` credentials and Sarvam service availability. This repository uses mocked/automated checks for request and response handling; live account/credit and real-language quality tests remain external.
+
+## Session persistence
+
+Generated learning sessions use stable history IDs and URL hashes for refresh restoration. Lightweight active-section and quiz state is validated and stored locally; completed section responses remain in the existing section caches. Roadmap state and document extracted text are restored locally when available. Uploaded PDFs are not persisted. Processing jobs may resume status polling only while an authorized owner token remains usable; expired or failed jobs are reported without resubmission. Voice preferences are restored without starting recording or playback. LocalStorage limits/corruption may prevent restoration, and live AI content is never regenerated automatically on refresh.
+
+Rendering and scrolling are stabilized by memoizing parsed learning-history snapshots, guarding lesson state updates by content identity, cancelling stale translation responses, and separating session restoration from normal typing/state updates. Hash scrolling runs only for an actual navigation/hash change; normal autosave, translation and input updates do not reposition the page.
+
+The homepage topic voice control uses the existing Web Audio analyser for voice activity detection. After the microphone is tapped, speech is detected with an adaptive noise threshold and smoothing; recording automatically stops after about 1.8 seconds of continuous silence following speech. If no speech begins within 10 seconds, the recording is cancelled without an empty transcription request. Manual stop and cancel controls, the 30-second maximum, and the existing Sarvam/Saaras transcription flow remain available.
+
 ## Visual blocks and safety
 
 The validated block schema supports direct answers, concepts, React Flow diagrams (flowcharts, mind maps, hierarchies, cycles, and architectures), comparison tables, timelines, interactive steps, code examples rendered as text, formulas, charts, real-world examples, quizzes, flashcards, and summaries. Graph nodes and edges have size limits; edge references and table dimensions are validated. Model-generated markup and code are never executed.

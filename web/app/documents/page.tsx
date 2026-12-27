@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, FileText, LoaderCircle, Upload } from "lucide-react";
 import Link from "next/link";
 import { GeneratedLessonView } from "../generated-lesson";
 import { copy } from "../lib/copy";
 import { LessonResponseSchema, type Lesson, type LessonLanguage } from "../lib/lesson-schema";
+import { translateTexts, type MayuraLanguage } from "../lib/mayura";
 
 type ParsedBlock = { text: string; heading: string };
+const DOCUMENT_SESSION_KEY = "skillsathi.document-session.v1";
 
 function collectText(value: unknown, depth = 0): ParsedBlock[] {
   if (depth > 8 || value == null) return [];
@@ -41,8 +43,12 @@ export default function DocumentsPage() {
   const [status, setStatus] = useState("Choose a PDF");
   const [error, setError] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<ParsedBlock[]>([]);
+  const [displayBlocks, setDisplayBlocks] = useState<ParsedBlock[]>([]);
+  const [translatingBlocks, setTranslatingBlocks] = useState(false);
+  const [translationError, setTranslationError] = useState<string|null>(null);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const cancelRef = useRef(false);
   const submitRef = useRef(false);
@@ -58,6 +64,119 @@ export default function DocumentsPage() {
 
   useEffect(() => () => { cancelRef.current = true; }, []);
 
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DOCUMENT_SESSION_KEY) ?? "null");
+        if (saved && typeof saved === "object") {
+          const restoredBlocks = (saved as { blocks?: unknown }).blocks;
+          const restoredTopic = (saved as { selectedTopic?: unknown }).selectedTopic;
+          const restoredLesson = (saved as { lesson?: unknown }).lesson;
+          const restoredJobId = (saved as { jobId?: unknown }).jobId;
+          const restoredOwnerToken = (saved as { ownerToken?: unknown }).ownerToken;
+          if (Array.isArray(restoredBlocks)) {
+            setBlocks(restoredBlocks as ParsedBlock[]);
+            setDisplayBlocks(restoredBlocks as ParsedBlock[]);
+          }
+          if (typeof restoredTopic === "string") setSelectedTopic(restoredTopic);
+          if (restoredLesson) {
+            const parsedLesson = LessonResponseSchema.safeParse({ lesson: restoredLesson });
+            if (parsedLesson.success) setLesson(parsedLesson.data.lesson);
+          }
+          if (!restoredLesson && typeof restoredJobId === "string" && typeof restoredOwnerToken === "string") {
+            void (async () => {
+              setSubmitting(true);
+              setStatus("Resuming document processing…");
+              try {
+                const started = Date.now();
+                let statusPayload: { status?: string; error?: string };
+                do {
+                  if (Date.now() - started > 5 * 60 * 1000) throw new Error("Document processing timed out.");
+                  const statusResponse = await fetch(`/api/documents/${encodeURIComponent(restoredJobId)}/status`, {
+                    headers: { "x-document-owner": restoredOwnerToken },
+                    cache: "no-store",
+                  });
+                  statusPayload = await statusResponse.json() as { status?: string; error?: string };
+                  if (!statusResponse.ok) throw new Error(statusPayload.error ?? "Could not resume document processing.");
+                  if (["failed", "rejected", "expired"].includes(statusPayload.status ?? "")) throw new Error(`Document processing ${statusPayload.status}.`);
+                  if (["completed", "partially_completed"].includes(statusPayload.status ?? "")) break;
+                  setStatus(`Processing: ${statusPayload.status ?? "pending"}`);
+                  await new Promise((resolve) => window.setTimeout(resolve, 2000));
+                } while (cancelRef.current === false);
+                if (["completed", "partially_completed"].includes(statusPayload.status ?? "")) {
+                  const resultsResponse = await fetch(`/api/documents/${encodeURIComponent(restoredJobId)}/results`, {
+                    headers: { "x-document-owner": restoredOwnerToken },
+                    cache: "no-store",
+                  });
+                  const resultsPayload = await resultsResponse.json() as unknown;
+                  if (!resultsResponse.ok) throw new Error("Could not fetch resumed document results.");
+                  const extracted = collectText(resultsPayload).filter((block) => block.text.length > 0).slice(0, 500);
+                  if (!extracted.length) throw new Error("No usable text was returned.");
+                  setBlocks(extracted);
+                  setDisplayBlocks(extracted);
+                  setSelectedTopic(extracted.find((block) => block.heading)?.heading || extracted[0]?.text.slice(0, 120) || "");
+                  setStatus(`Ready — ${extracted.length} text blocks`);
+                }
+              } catch (caught) {
+                setError(caught instanceof Error ? caught.message : "Could not resume document processing.");
+              } finally {
+                setSubmitting(false);
+              }
+            })();
+          }
+        }
+      } catch {
+        localStorage.removeItem(DOCUMENT_SESSION_KEY);
+      } finally {
+        setSessionReady(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    try {
+      if (blocks.length || lesson) {
+        const existing = JSON.parse(localStorage.getItem(DOCUMENT_SESSION_KEY) ?? "{}") as Record<string, unknown>;
+        localStorage.setItem(DOCUMENT_SESSION_KEY, JSON.stringify({ ...existing, blocks, selectedTopic, lesson }));
+      }
+    } catch {}
+  }, [blocks, selectedTopic, lesson, sessionReady]);
+
+  const translateExtracted = useCallback(async () => {
+    if (!blocks.length) return;
+    const source = (documentLanguage === "te-IN" ? "Telugu" : documentLanguage === "hi-IN" ? "Hindi" : "English") as MayuraLanguage;
+    setTranslatingBlocks(true);
+    setTranslationError(null);
+    try {
+      const strings = blocks.flatMap((block) => [block.heading, block.text].filter(Boolean));
+      const translated = await translateTexts(strings, source, language);
+      let index = 0;
+      setDisplayBlocks(blocks.map((block) => ({
+        heading: block.heading ? translated[index++] : "",
+        text: translated[index++],
+      })));
+    } catch {
+      setDisplayBlocks(blocks);
+      setTranslationError("Translation failed. The original document text is still shown.");
+    } finally {
+      setTranslatingBlocks(false);
+    }
+  }, [blocks, documentLanguage, language]);
+
+  useEffect(() => {
+    if (!blocks.length) return;
+    if ((documentLanguage === "en-IN" && language === "English") ||
+        (documentLanguage === "te-IN" && language === "Telugu") ||
+        (documentLanguage === "hi-IN" && language === "Hindi")) {
+      return;
+    } else {
+      const timeout = window.setTimeout(() => { void translateExtracted(); }, 0);
+      return () => window.clearTimeout(timeout);
+    }
+  }, [blocks, language, documentLanguage, translateExtracted]);
+
   async function submitDocument() {
     if (!file || submitRef.current) return;
     submitRef.current = true;
@@ -65,6 +184,7 @@ export default function DocumentsPage() {
     setSubmitting(true);
     setError(null);
     setBlocks([]);
+    setDisplayBlocks([]);
     setStatus("Submitting document…");
     try {
       const form = new FormData();
@@ -76,6 +196,9 @@ export default function DocumentsPage() {
         throw new Error(submitPayload.error ?? "Document submission failed.");
       }
       const { job_id: jobId, owner_token: ownerToken } = submitPayload;
+      try {
+        localStorage.setItem(DOCUMENT_SESSION_KEY, JSON.stringify({ jobId, ownerToken }));
+      } catch {}
       const started = Date.now();
       let terminal = false;
       while (!terminal && !cancelRef.current) {
@@ -97,6 +220,7 @@ export default function DocumentsPage() {
       const extracted = collectText(resultsPayload).filter((block) => block.text.length > 0).slice(0, 500);
       if (!extracted.length) throw new Error("No usable text was returned by the document parser.");
       setBlocks(extracted);
+      setDisplayBlocks(extracted);
       setStatus(`Ready — ${extracted.length} text blocks`);
       setSelectedTopic(extracted.find((block) => block.heading)?.heading || extracted[0]?.text.slice(0, 120) || "");
     } catch (caught) {
@@ -156,6 +280,7 @@ export default function DocumentsPage() {
           bookmarked={false}
           onToggleBookmark={() => {}}
           language={language}
+          sourceLanguage={language}
           savedAnswers={{}}
           savedQuizQuestionCount={10}
           documentContext={blocks.slice(0, 35).map((block) => block.text).join("\n").slice(0, 6000)}
@@ -193,12 +318,22 @@ export default function DocumentsPage() {
       {blocks.length > 0 && (
         <section className="document-card box">
           <h2>Extracted document</h2>
+            <p>Extracted text is saved locally on this browser for session restoration. Uploaded PDFs are not stored; clear it anytime.</p>
+            <button type="button" className="studio-back" onClick={() => {
+              setBlocks([]);
+              setDisplayBlocks([]);
+              setLesson(null);
+              setSelectedTopic("");
+              try { localStorage.removeItem(DOCUMENT_SESSION_KEY); } catch {}
+            }}>Clear locally saved document content</button>
           <label>Chapter or topic
             <select value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)}>
               {topicOptions.map((topic) => <option key={topic} value={topic}>{topic}</option>)}
             </select>
           </label>
-          <div className="document-preview">{blocks.slice(0, 40).map((block, index) => block.heading ? <h3 key={index}>{block.heading}</h3> : <p key={index}>{block.text}</p>)}</div>
+          {translationError && <p role="alert">{translationError}</p>}
+          {translatingBlocks && <p role="status">Translating extracted text…</p>}
+          <div className="document-preview">{(displayBlocks.length ? displayBlocks : blocks).slice(0, 40).map((block, index) => block.heading ? <h3 key={index}>{block.heading}</h3> : <p key={index}>{block.text}</p>)}</div>
           <button type="button" className="document-primary" disabled={submitting} onClick={() => void generateLesson()}>Generate document-grounded lesson</button>
         </section>
       )}

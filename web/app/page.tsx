@@ -30,7 +30,7 @@ import {
 import { lessons } from "./data";
 import { Art, Highlight } from "./art";
 import { Button } from "./button";
-import { GeneratedLessonView } from "./generated-lesson";
+import { GeneratedLessonView, type StudioSectionId } from "./generated-lesson";
 import { VoiceInput } from "./voice-input";
 import { VoiceTeacher } from "./voice-teacher";
 import { RoadmapStudio } from "./roadmap-studio";
@@ -101,6 +101,8 @@ export default function Home() {
   const history = useLearningHistory();
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const ACTIVE_SESSION_KEY = "skillsathi.active-learning-session";
   const [previewStep, setPreviewStep] = useState(0);
   const labels = copy[lang] ?? copy[0];
   const selectedLanguage = lessonLanguages[lang] ?? lessonLanguages[0];
@@ -186,6 +188,8 @@ export default function Home() {
       setActiveLesson(lesson);
       setActiveRecordId(record.id);
       show("generated");
+      window.history.pushState(null, "", `#lesson-session-${record.id}`);
+      localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify({ recordId: record.id }));
       window.scrollTo(0, 0);
     } catch {
       report("Could not reach the lesson service. Check your connection and retry.");
@@ -200,6 +204,8 @@ export default function Home() {
     type(record.topic);
     setMode(record.mode);
     show("generated");
+    window.history.pushState(null, "", `#lesson-session-${record.id}`);
+    localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify({ recordId: record.id }));
     window.scrollTo(0, 0);
   }
 
@@ -232,30 +238,57 @@ export default function Home() {
   }
 
   useEffect(() => {
+    let lastHandledHash = "";
+    let initialized = false;
     function route() {
       const hash = location.hash.slice(1);
-      show(
-        /^(dashboard|completed|roadmap|lesson[0-3])$/.test(hash)
-          ? hash
-          : "home",
-      );
+      const hashChanged = hash !== lastHandledHash;
+      if (hash.startsWith("lesson-session-")) {
+        const session = hash.slice("lesson-session-".length);
+        const [recordId] = session.split(":");
+        const record = history.find((item) => item.id === recordId);
+        if (record) {
+          setActiveLesson((current) => {
+            if (current && JSON.stringify(current) === JSON.stringify(record.lesson)) return current;
+            return record.lesson;
+          });
+          setActiveRecordId((current) => current === record.id ? current : record.id);
+          type((current) => current === record.topic ? current : record.topic);
+          setMode((current) => current === record.mode ? current : record.mode);
+          show((current) => current === "generated" ? current : "generated");
+        } else {
+          show((current) => current === "home" ? current : "home");
+        }
+      } else {
+        const nextView = /^(dashboard|completed|roadmap|lesson[0-3])$/.test(hash) ? hash : "home";
+        show((current) => current === nextView ? current : nextView);
+      }
+      setRestoringSession((current) => current ? false : current);
       toggle(false);
       go(0);
       load(false);
       report(null);
-      requestAnimationFrame(() => {
-        const target = document.getElementById(hash);
-        if (target && !/^(dashboard|completed|roadmap|lesson[0-3])$/.test(hash)) {
-          target.scrollIntoView({ behavior: "smooth" });
-        } else {
-          window.scrollTo(0, 0);
-        }
-      });
+      if (!initialized || hashChanged) {
+        initialized = true;
+        requestAnimationFrame(() => {
+          const target = document.getElementById(hash);
+          if (target && !hash.startsWith("lesson-session-") && !/^(dashboard|completed|roadmap|lesson[0-3])$/.test(hash)) {
+            target.scrollIntoView({ behavior: "smooth" });
+          } else if (!hash.startsWith("lesson-session-")) {
+            window.scrollTo(0, 0);
+          }
+        });
+      }
+      lastHandledHash = hash;
     }
     route();
     window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
-  }, []);
+    window.addEventListener("popstate", route);
+    return () => {
+      window.removeEventListener("hashchange", route);
+      window.removeEventListener("popstate", route);
+    };
+  }, [history]);
 
   useEffect(() => {
     if (!open) return;
@@ -314,6 +347,7 @@ export default function Home() {
 
   return (
     <>
+      {restoringSession && <div className="session-restoring" role="status">Restoring session…</div>}
       <header>
         <div className="wrap header-inner">
           <a href="#home" className="brand flex items-center">
@@ -356,8 +390,9 @@ export default function Home() {
         </div>
       </header>
 
-      <main lang={["en", "te", "hi"][lang]}>
-        {view === "generated" && activeLesson ? (
+      <main lang={["en", "te", "hi"][lang]} aria-busy={restoringSession}>
+        {!restoringSession && (
+          view === "generated" && activeLesson ? (
           <GeneratedLessonView
             key={activeRecordId ?? "generated"}
             lesson={activeLesson}
@@ -366,9 +401,20 @@ export default function Home() {
             storageWarning={storageWarning}
             bookmarked={activeRecord?.bookmarked ?? false}
             onToggleBookmark={toggleBookmark}
-            language={activeRecord?.language ?? selectedLanguage}
+            language={selectedLanguage}
+            sourceLanguage={activeRecord?.language ?? selectedLanguage}
             savedAnswers={activeRecord?.quizAnswers ?? {}}
             savedQuizQuestionCount={activeRecord?.quizQuestionCount ?? 10}
+            sessionKey={`skillsathi.learning-session:${activeRecordId}`}
+            initialSection={(location.hash.split(":")[1] as StudioSectionId) || undefined}
+            onNewSession={() => {
+              if (activeRecordId) localStorage.removeItem(`skillsathi.learning-session:${activeRecordId}`);
+              localStorage.removeItem(ACTIVE_SESSION_KEY);
+              show("home");
+              window.history.pushState(null, "", "#home");
+              setActiveLesson(null);
+              setActiveRecordId(null);
+            }}
             onBack={() => {
               show("home");
               location.hash = "home";
@@ -745,6 +791,7 @@ export default function Home() {
               <span className="cta-sparkle" aria-hidden="true">✦</span>
             </section>
           </>
+        )
         )}
       </main>
 

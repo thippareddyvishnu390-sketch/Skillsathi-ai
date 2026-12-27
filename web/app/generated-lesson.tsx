@@ -42,6 +42,7 @@ import {
   ReteachResponseSchema,
 } from "./lib/adaptive";
 import { z } from "zod";
+import { translateEducationalObject, type MayuraLanguage } from "./lib/mayura";
 
 type GraphBlock = Extract<
   LessonBlock,
@@ -825,8 +826,21 @@ function GeneratedFlashcards({
   );
 }
 
+export type StudioSectionId =
+  | "overview"
+  | "visual"
+  | "how-it-works"
+  | "examples"
+  | "deep-dive"
+  | "mistakes"
+  | "applications"
+  | "interview"
+  | "quiz"
+  | "flashcards"
+  | "projects";
+
 export function GeneratedLessonView({
-  lesson,
+  lesson: sourceLesson,
   onBack,
   labels,
   mode,
@@ -835,9 +849,13 @@ export function GeneratedLessonView({
   bookmarked,
   onToggleBookmark,
   language,
+  sourceLanguage,
   savedAnswers,
   savedQuizQuestionCount,
   documentContext,
+  sessionKey,
+  initialSection,
+  onNewSession,
 }: {
   lesson: Lesson;
   onBack: () => void;
@@ -854,44 +872,102 @@ export function GeneratedLessonView({
   bookmarked: boolean;
   onToggleBookmark: () => void;
   language: LessonLanguage;
+  sourceLanguage?: LessonLanguage;
   savedAnswers: Record<string, number>;
   savedQuizQuestionCount: 10 | 15 | 20;
   documentContext?: string;
+  sessionKey?: string;
+  initialSection?: StudioSectionId;
+  onNewSession?: () => void;
 }) {
+  const [lesson, setLesson] = useState(sourceLesson);
+  const [translationLoading, setTranslationLoading] = useState(false);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const sourceLessonSignature = useMemo(() => JSON.stringify(sourceLesson), [sourceLesson]);
+  useEffect(() => {
+    let active = true;
+    if ((sourceLanguage ?? language) === language) {
+      setLesson((current) => JSON.stringify(current) === sourceLessonSignature ? current : sourceLesson);
+      return;
+    }
+    setTranslationLoading(true);
+    setTranslationError(null);
+    void translateEducationalObject(
+      sourceLesson,
+      (sourceLanguage ?? "English") as MayuraLanguage,
+      language as MayuraLanguage,
+    ).then((translated) => {
+      if (!active) return;
+      setLesson((current) => JSON.stringify(current) === JSON.stringify(translated) ? current : translated as Lesson);
+      setTranslationLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setLesson((current) => JSON.stringify(current) === sourceLessonSignature ? current : sourceLesson);
+      setTranslationError(labels.translationLessonFailed);
+      setTranslationLoading(false);
+    });
+    return () => { active = false; };
+  }, [sourceLesson, sourceLessonSignature, sourceLanguage, language, labels.translationLessonFailed]);
   const directAnswer = lesson.blocks.find((block) => block.type === "direct-answer");
   const concepts = lesson.blocks.filter((block) => block.type === "concept");
-  type StudioSectionId =
-    | "overview"
-    | "visual"
-    | "how-it-works"
-    | "examples"
-    | "deep-dive"
-    | "mistakes"
-    | "applications"
-    | "interview"
-    | "quiz"
-    | "flashcards"
-    | "projects";
   const [activeTab, setActiveTab] = useState<StudioSectionId>(
-    mode === "quick-quiz" ? "quiz" : mode === "flashcards" ? "flashcards" : "overview",
+    initialSection ?? (mode === "quick-quiz" ? "quiz" : mode === "flashcards" ? "flashcards" : "overview"),
   );
+  const [autosaved, setAutosaved] = useState(true);
+  useEffect(() => {
+    if (!sessionKey) return;
+    try {
+      const saved = localStorage.getItem(sessionKey);
+      if (!saved) return;
+      const parsed = z.object({
+        activeTab: z.string(),
+        quizAnswers: z.record(z.string(), z.number()).optional(),
+        quizQuestionCount: z.union([z.literal(10), z.literal(15), z.literal(20)]).optional(),
+      }).safeParse(JSON.parse(saved));
+      if (parsed.success) {
+        const tab = parsed.data.activeTab as StudioSectionId;
+        if (["overview","visual","how-it-works","examples","deep-dive","mistakes","applications","interview","quiz","flashcards","projects"].includes(tab)) setActiveTab(tab);
+        if (parsed.data.quizAnswers) setAnswers(parsed.data.quizAnswers);
+        if (parsed.data.quizQuestionCount) setQuizQuestionCount(parsed.data.quizQuestionCount);
+      }
+    } catch {}
+  }, [sessionKey]);
   const [generatedSections, setGeneratedSections] = useState<Partial<Record<GeneratedSectionId, GeneratedSection>>>({});
   const quizSection = generatedSections.quiz;
   const quizQuestions = quizSection?.id === "quiz" ? quizSection.questions : [];
   const [sectionLoading, setSectionLoading] = useState(false);
   const [sectionErrors, setSectionErrors] = useState<Partial<Record<GeneratedSectionId, string>>>({});
+  const previousLanguageRef = useRef(language);
+  useEffect(() => {
+    if (previousLanguageRef.current !== language) {
+      previousLanguageRef.current = language;
+      setGeneratedSections({});
+    }
+  }, [language]);
   const [quizQuestionCount, setQuizQuestionCount] = useState<10 | 15 | 20>(savedQuizQuestionCount);
   const [answers, setAnswers] = useState<Record<number, number>>(() =>
     Object.fromEntries(Object.entries(savedAnswers)
       .filter(([index]) => Number(index) < savedQuizQuestionCount)
       .map(([index, answer]) => [Number(index), answer])),
   );
+  useEffect(() => {
+    if (!sessionKey) return;
+    const timeout = window.setTimeout(() => {
+      try {
+        localStorage.setItem(sessionKey, JSON.stringify({ activeTab, quizAnswers: answers, quizQuestionCount }));
+        setAutosaved(true);
+      } catch {
+        setAutosaved(false);
+      }
+    }, 250);
+    setAutosaved(false);
+    return () => window.clearTimeout(timeout);
+  }, [activeTab, answers, quizQuestionCount, sessionKey]);
   const sectionLoads = useRef(new Map<string, Promise<void>>());
   const [followUp, setFollowUp] = useState("");
   const [followUpAnswer, setFollowUpAnswer] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [followUpBusy, setFollowUpBusy] = useState(false);
-  const [studioCollapsed, setStudioCollapsed] = useState(false);
   const [flashcardNarration, setFlashcardNarration] = useState("");
   const stepBlocks = lesson.blocks.filter((block) => block.type === "steps").length;
   const correctAnswers = Object.entries(answers).filter(
@@ -1119,6 +1195,12 @@ export function GeneratedLessonView({
         </div>
         {storageWarning && <p className="lesson-storage-warning" role="alert">{storageWarning}</p>}
       </div>
+      <div className="session-autosave" role="status">
+        {autosaved ? "✓ Autosaved" : "Saving…"}
+        {onNewSession && <button type="button" className="studio-back" onClick={onNewSession}>Start new session</button>}
+      </div>
+      {translationLoading && <p className="lesson-storage-warning" role="status">{labels.translatingLesson}</p>}
+      {translationError && <p className="lesson-storage-warning" role="alert">{translationError}</p>}
 
       {directAnswer?.type === "direct-answer" && (
         <article className="direct-answer-panel">
@@ -1147,24 +1229,33 @@ export function GeneratedLessonView({
         )}
       </div>
 
-      <button
-        type="button"
-        className="studio-sidebar-toggle"
-        aria-expanded={!studioCollapsed}
-        onClick={() => setStudioCollapsed((value) => !value)}
-      >
-        {studioCollapsed ? "Show sections" : "Hide sections"}
-      </button>
-      <div className={studioCollapsed ? "studio-layout is-collapsed" : "studio-layout"}>
+      <div className="studio-layout">
       <aside className="studio-sidebar" aria-label={labels.lessonSections}>
+      <div className="studio-section-heading">
+        <h2>{labels.exploreLessonSections}</h2>
+        <div className="studio-section-meta">
+          <span>{labels.sectionsCount}</span>
+          <span>{labels.selectedSection.replace("{number}", String(tabs.findIndex(([tab]) => tab === activeTab) + 1))}</span>
+        </div>
+        <p>{labels.sectionHelper}</p>
+      </div>
       <label className="studio-mobile-section">
-        <span>{labels.lessonSections}</span>
-        <select
-          value={activeTab}
-          onChange={(event) => setActiveTab(event.target.value as StudioSectionId)}
-        >
-          {tabs.map(([tab, title]) => <option key={tab} value={tab}>{title}</option>)}
-        </select>
+        <span className="studio-mobile-heading">{labels.exploreLessonSections}</span>
+        <span className="studio-mobile-meta">
+          <span>{labels.sectionsCount}</span>
+          <span>{labels.selectedSection.replace("{number}", String(tabs.findIndex(([tab]) => tab === activeTab) + 1))}</span>
+        </span>
+        <span className="studio-mobile-helper">{labels.sectionHelper}</span>
+        <span className="studio-mobile-select">
+          <select
+            aria-label={labels.exploreLessonSections}
+            value={activeTab}
+            onChange={(event) => setActiveTab(event.target.value as StudioSectionId)}
+          >
+            {tabs.map(([tab, title]) => <option key={tab} value={tab}>{title}</option>)}
+          </select>
+          <ChevronDown aria-hidden="true" />
+        </span>
       </label>
       <nav className="studio-tabs" aria-label={labels.lessonSections} role="tablist">
         {tabs.map(([tab, title]) => (

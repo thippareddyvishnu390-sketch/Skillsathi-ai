@@ -947,6 +947,36 @@ aside .yellow {
   box-shadow: 4px 4px var(--ink);
   padding: 8px;
 }
+.studio-section-heading {
+  padding: 4px 4px 10px;
+}
+.studio-section-heading h2 {
+  margin: 0 0 7px;
+  font-size: 17px;
+  letter-spacing: -0.035em;
+}
+.studio-section-meta,
+.studio-mobile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 850;
+}
+.studio-section-meta span,
+.studio-mobile-meta > span {
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffda39;
+  padding: 3px 7px;
+}
+.studio-section-heading p {
+  margin: 0;
+  color: #59554c;
+  font-size: 11px;
+  line-height: 1.35;
+}
 .studio-sidebar .studio-tabs {
   display: grid;
   gap: 3px;
@@ -1689,20 +1719,49 @@ aside .yellow {
   }
   .studio-mobile-section {
     display: grid;
-    gap: 6px;
-    padding: 8px;
+    gap: 8px;
+    width: 100%;
   }
-  .studio-mobile-section span {
+  .studio-mobile-heading {
+    font-size: 20px;
+    font-weight: 850;
+    letter-spacing: -0.035em;
+  }
+  .studio-mobile-helper {
+    color: #59554c;
     font-size: 12px;
+    line-height: 1.35;
+  }
+  .studio-mobile-select {
+    position: relative;
+    display: block;
+  }
+  .studio-mobile-select select {
+    width: 100%;
+    min-height: 52px;
+    border: 3px solid var(--ink);
+    border-radius: 8px;
+    background: #ffda39;
+    padding: 10px 48px 10px 13px;
+    appearance: none;
+    font-size: 15px;
     font-weight: 850;
   }
-  .studio-mobile-section select {
-    width: 100%;
-    min-height: 44px;
-    border: 1.5px solid var(--ink);
-    border-radius: 8px;
-    background: white;
-    padding: 8px 10px;
+  .studio-mobile-select svg {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: 26px;
+    height: 26px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    stroke-width: 3;
+  }
+  .studio-sidebar {
+    padding: 12px;
+  }
+  .studio-section-heading {
+    display: none;
   }
   .studio-sidebar .studio-tabs {
     display: none;

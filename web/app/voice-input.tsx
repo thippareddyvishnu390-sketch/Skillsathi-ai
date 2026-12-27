@@ -69,6 +69,12 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
   const recordingStartedAtRef = useRef<number | null>(null);
   const recordingDurationRef = useRef(0);
   const requestRef = useRef(false);
+  const vadSpeechDetectedRef = useRef(false);
+  const vadSilenceStartedAtRef = useRef<number | null>(null);
+  const vadSpeechFramesRef = useRef(0);
+  const vadNoiseFloorRef = useRef<number | null>(null);
+  const vadCalibrationUntilRef = useRef(0);
+  const vadSmoothedLevelRef = useRef(0);
 
   function cleanupTracks() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -101,7 +107,10 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
 
   async function start() {
     setError(null);
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    if (typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === "undefined" ||
+        typeof AudioContext === "undefined") {
       setError("Audio recording is not supported by this browser.");
       return;
     }
@@ -110,6 +119,18 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+      stream.getTracks().forEach((track) => {
+        track.addEventListener(
+          "ended",
+          () => {
+            if (recorderRef.current?.state === "recording") {
+              setError("Microphone access was interrupted.");
+              stop();
+            }
+          },
+          { once: true },
+        );
+      });
       const mimeType = preferredMimeType();
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recorderRef.current = recorder;
@@ -137,6 +158,12 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
       recorder.start(250);
       recordingStartedAtRef.current = performance.now();
       recordingDurationRef.current = 0;
+      vadSpeechDetectedRef.current = false;
+      vadSilenceStartedAtRef.current = null;
+      vadSpeechFramesRef.current = 0;
+      vadNoiseFloorRef.current = null;
+      vadCalibrationUntilRef.current = performance.now() + 700;
+      vadSmoothedLevelRef.current = 0;
       setSeconds(0);
       setRecording(true);
 
@@ -154,17 +181,78 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
           return Math.max(3, Math.min(30, 3 + value / 8));
         });
         setLevels(next);
+
+        const rawLevel = data.reduce((sum, value) => sum + value, 0) / Math.max(1, data.length);
+        vadSmoothedLevelRef.current =
+          vadSmoothedLevelRef.current * 0.72 + rawLevel * 0.28;
+        const level = vadSmoothedLevelRef.current;
+        const now = performance.now();
+
+        if (vadNoiseFloorRef.current === null) {
+          vadNoiseFloorRef.current = rawLevel;
+        } else if (now < vadCalibrationUntilRef.current) {
+          vadNoiseFloorRef.current =
+            vadNoiseFloorRef.current * 0.7 + rawLevel * 0.3;
+        }
+
+        const noiseFloor = vadNoiseFloorRef.current ?? rawLevel;
+        const speechThreshold =
+          noiseFloor + Math.max(12, noiseFloor * 0.28);
+
+        if (!vadSpeechDetectedRef.current) {
+          if (now >= vadCalibrationUntilRef.current) {
+            if (level > speechThreshold) {
+              vadSpeechFramesRef.current += 1;
+              if (vadSpeechFramesRef.current >= 3) {
+                vadSpeechDetectedRef.current = true;
+                vadSilenceStartedAtRef.current = null;
+              }
+            } else {
+              vadSpeechFramesRef.current = 0;
+              vadNoiseFloorRef.current =
+                noiseFloor * 0.985 + rawLevel * 0.015;
+            }
+          }
+
+          if (recordingStartedAtRef.current !== null &&
+              now - recordingStartedAtRef.current >= 10_000) {
+            cancel(true);
+            return;
+          }
+        } else {
+          if (level > speechThreshold) {
+            vadSilenceStartedAtRef.current = null;
+            vadNoiseFloorRef.current =
+              noiseFloor * 0.995 + rawLevel * 0.005;
+          } else if (vadSilenceStartedAtRef.current === null) {
+            vadSilenceStartedAtRef.current = now;
+            vadNoiseFloorRef.current =
+              noiseFloor * 0.985 + rawLevel * 0.015;
+          } else if (now - vadSilenceStartedAtRef.current >= 1800) {
+            stop();
+            return;
+          }
+        }
+
+        if (recordingStartedAtRef.current !== null &&
+            now - recordingStartedAtRef.current >= 30_000) {
+          stop();
+          return;
+        }
         animationRef.current = requestAnimationFrame(draw);
       };
       draw();
 
       timerRef.current = setInterval(() => {
-        setSeconds((current) => {
-          const next = current + 1;
-          if (next >= LIMIT_SECONDS) stop();
-          return next;
-        });
-      }, 1000);
+        if (recordingStartedAtRef.current !== null) {
+          setSeconds(
+            Math.min(
+              LIMIT_SECONDS,
+              Math.floor((performance.now() - recordingStartedAtRef.current) / 1000),
+            ),
+          );
+        }
+      }, 250);
     } catch (caught) {
       const domError = caught as DOMException;
       if (domError?.name === "NotAllowedError") setError("Microphone permission was denied.");
@@ -194,7 +282,7 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
     setRecording(false);
   }
 
-  function cancel() {
+  function cancel(noSpeech = false) {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
@@ -206,6 +294,7 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
       recorderRef.current.stop();
     }
     chunksRef.current = [];
+    if (noSpeech) setError("No speech was detected. Please try again.");
     setRecording(false);
     setLevels(Array(24).fill(3));
     cleanupTracks();
@@ -258,7 +347,7 @@ export function VoiceInput({ languageCode, labels, onTranscript, onDetectedLangu
           </div>
           <div className="recording-actions">
             <button type="button" className="voice-action stop" onClick={stop}><Square size={15} /> Stop</button>
-            <button type="button" className="voice-action" onClick={cancel}><X size={16} /> Cancel</button>
+            <button type="button" className="voice-action" onClick={() => cancel()}><X size={16} /> Cancel</button>
           </div>
         </div>
       ) : (

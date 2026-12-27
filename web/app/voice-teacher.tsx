@@ -14,6 +14,7 @@ type CacheEntry = { url: string; blob: Blob };
 
 const cache = new Map<string, CacheEntry>();
 const CACHE_LIMIT = 12;
+const VOICE_PREFS_KEY = "skillsathi.voice-preferences.v1";
 
 function hash(value: string) {
   let hashValue = 2166136261;
@@ -46,18 +47,30 @@ export function VoiceTeacher({
   onLanguageChange,
 }: Props) {
   const [open, setOpen] = useState(true);
-  const [speaker, setSpeaker] = useState("shubh_enhi_ads");
-  const [speed, setSpeed] = useState(1);
+  const [initialPrefs] = useState(() => {
+    try {
+      const prefs = JSON.parse(localStorage.getItem(VOICE_PREFS_KEY) ?? "null") as { speaker?: unknown; speed?: unknown; volume?: unknown } | null;
+      return prefs && typeof prefs === "object" ? prefs : {};
+    } catch { return {}; }
+  });
+  const [speaker, setSpeaker] = useState(typeof initialPrefs.speaker === "string" ? initialPrefs.speaker : "shubh_enhi_ads");
+  const [speed, setSpeed] = useState(typeof initialPrefs.speed === "number" && initialPrefs.speed > 0 ? initialPrefs.speed : 1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [volume, setVolume] = useState(1);
+  const [volume, setVolume] = useState(typeof initialPrefs.volume === "number" && initialPrefs.volume >= 0 && initialPrefs.volume <= 1 ? initialPrefs.volume : 1);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const ownUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify({ speaker, speed, volume }));
+    } catch {}
+  }, [speaker, speed, volume]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.playbackRate = speed;

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, LoaderCircle, Save } from "lucide-react";
 import { RoadmapSchema, type Roadmap } from "./lib/roadmap-schema";
+import { translateEducationalObject, type MayuraLanguage } from "./lib/mayura";
 import { z } from "zod";
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
 };
 
 const STORAGE_KEY = "skillsathi.roadmaps.v1";
+const ACTIVE_ROADMAP_KEY = "skillsathi.active-roadmap.v1";
 
 const uiCopy = {
   English: {
@@ -46,6 +48,9 @@ const uiCopy = {
     project: "Project",
     saved: "Saved roadmaps",
     goalError: "Enter a learning goal with at least 3 characters.",
+    translateRoadmap: "Translate roadmap",
+    translatingRoadmap: "Translating roadmap…",
+    translationFailed: "Roadmap translation failed. The original roadmap is still shown.",
   },
   Telugu: {
     title: "వ్యక్తిగత అభ్యాస మార్గం రూపొందించండి",
@@ -80,6 +85,9 @@ const uiCopy = {
     project: "ప్రాజెక్ట్",
     saved: "సేవ్ చేసిన మార్గాలు",
     goalError: "కనీసం 3 అక్షరాలతో అభ్యాస లక్ష్యం నమోదు చేయండి.",
+    translateRoadmap: "మార్గాన్ని అనువదించండి",
+    translatingRoadmap: "మార్గం అనువదిస్తోంది…",
+    translationFailed: "మార్గం అనువాదం విఫలమైంది. అసలు మార్గం చూపబడుతుంది.",
   },
   Hindi: {
     title: "अपना व्यक्तिगत रोडमैप बनाएँ",
@@ -114,6 +122,9 @@ const uiCopy = {
     project: "प्रोजेक्ट",
     saved: "सेव किए गए रोडमैप",
     goalError: "कम से कम 3 अक्षरों का सीखने का लक्ष्य लिखें।",
+    translateRoadmap: "रोडमैप का अनुवाद करें",
+    translatingRoadmap: "रोडमैप का अनुवाद हो रहा है…",
+    translationFailed: "रोडमैप अनुवाद विफल रहा। मूल रोडमैप अभी दिखाया गया है।",
   },
 } as const;
 
@@ -141,21 +152,37 @@ function loadSavedRoadmaps() {
 
 export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
   const copy = uiCopy[initialLanguage];
-  const [goal, setGoal] = useState("");
+  const [initialActive] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ACTIVE_ROADMAP_KEY) ?? "null");
+      const parsed = z.object({ roadmap: RoadmapSchema, completedModules: z.array(z.string()), goal: z.string() }).safeParse(saved);
+      return parsed.success ? parsed.data : null;
+    } catch { return null; }
+  });
+  const [goal, setGoal] = useState(initialActive?.goal ?? "");
   const [skillLevel, setSkillLevel] = useState("Beginner");
   const [duration, setDuration] = useState("1 month");
   const [dailyMinutes, setDailyMinutes] = useState(30);
   const [language, setLanguage] = useState<"English" | "Telugu" | "Hindi">(initialLanguage);
-  const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
-  const [completedModules, setCompletedModules] = useState<string[]>([]);
+  const [roadmap, setRoadmap] = useState<Roadmap | null>(initialActive?.roadmap ?? null);
+  const [completedModules, setCompletedModules] = useState<string[]>(initialActive?.completedModules ?? []);
   const [savedRoadmaps, setSavedRoadmaps] = useState<StoredRoadmap[]>(loadSavedRoadmaps);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roadmapSourceLanguage, setRoadmapSourceLanguage] = useState<MayuraLanguage>(initialLanguage);
+  const [translating, setTranslating] = useState(false);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setLanguage(initialLanguage), 0);
     return () => window.clearTimeout(timeout);
   }, [initialLanguage]);
+
+  useEffect(() => {
+    if (!roadmap) return;
+    try {
+      localStorage.setItem(ACTIVE_ROADMAP_KEY, JSON.stringify({ roadmap, completedModules, goal }));
+    } catch {}
+  }, [roadmap, completedModules, goal]);
 
   async function generate() {
     if (goal.trim().length < 3) {
@@ -175,6 +202,7 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
       const parsed = RoadmapSchema.safeParse(payload.roadmap);
       if (!parsed.success) throw new Error("The roadmap returned by the service was invalid.");
       setRoadmap(parsed.data);
+      setRoadmapSourceLanguage(language);
       setCompletedModules([]);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Roadmap generation failed.");
@@ -211,6 +239,28 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
     setGoal(entry.goal);
     setRoadmap(entry.roadmap);
     setCompletedModules(entry.completedModules);
+    setRoadmapSourceLanguage(language);
+  }
+
+  async function translateRoadmap() {
+    if (!roadmap || roadmapSourceLanguage === language) return;
+    setTranslating(true);
+    setError(null);
+    try {
+      const translated = await translateEducationalObject(
+        roadmap,
+        roadmapSourceLanguage,
+        language,
+      );
+      const parsed = RoadmapSchema.safeParse(translated);
+      if (!parsed.success) throw new Error("Invalid translated roadmap.");
+      setRoadmap(parsed.data);
+      setRoadmapSourceLanguage(language);
+    } catch {
+      setError(copy.translationFailed);
+    } finally {
+      setTranslating(false);
+    }
   }
 
   const progress = roadmap?.modules.length
@@ -252,6 +302,12 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
         <button type="button" className="roadmap-primary" onClick={() => void generate()} disabled={loading}>
           {loading ? <><LoaderCircle className="animate-spin" /> {copy.generating}</> : <>{copy.generate} <ArrowRight /></>}
         </button>
+        {roadmap && <button type="button" className="studio-back" onClick={() => {
+          setRoadmap(null);
+          setCompletedModules([]);
+          setGoal("");
+          try { localStorage.removeItem(ACTIVE_ROADMAP_KEY); } catch {}
+        }}>Start new roadmap</button>}
       </section>
 
       {roadmap && (
@@ -265,6 +321,11 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
             <div className="roadmap-progress" aria-label={`${progress}% complete`}>
               <strong>{progress}%</strong>
               <progress value={progress} max={100} />
+              {roadmapSourceLanguage !== language && (
+                <button type="button" onClick={() => void translateRoadmap()} disabled={translating}>
+                  {translating ? copy.translatingRoadmap : copy.translateRoadmap}
+                </button>
+              )}
               <button type="button" onClick={() => persist(roadmap)}><Save /> {copy.save}</button>
             </div>
           </div>
