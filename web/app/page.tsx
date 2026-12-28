@@ -547,7 +547,6 @@ export default function Home() {
                   <h1>{labels.tagline.split(".")[0]}.<br /><Highlight>{labels.tagline.split(".").slice(1).join(".").trim()}</Highlight></h1>
                   <p>{labels.heroText}</p>
                   <div className="hero-proof">
-                    <span><Check size={16} /> English, తెలుగు, हिन्दी</span>
                     <span><Check size={16} /> Your own topic</span>
                     <span><Check size={16} /> Interactive practice</span>
                   </div>
@@ -745,10 +744,15 @@ export default function Home() {
                         ? "स्किलसाथी AI में आपका स्वागत है। वॉयस लर्निंग किसी विषय को स्पष्ट बोलकर समझाती है। एक विषय चुनें, ध्यान से सुनें और जो समझा उसे अभ्यास करें।"
                         : "Welcome to SkillSathi AI. Voice learning turns a topic into a clear spoken explanation. Choose a subject, listen carefully, and practice what you understood."
                   }
-                  languageCode={selectedLanguage === "Telugu" ? "te-IN" : selectedLanguage === "Hindi" ? "hi-IN" : "en-IN"}
+                  languageCode={({
+                    English: "en-IN", Telugu: "te-IN", Hindi: "hi-IN",
+                  } as const)[selectedLanguage]}
                   allowLanguageSelection
                   onLanguageChange={(languageCode) => {
-                    saveLearningLanguage(languageCode === "te-IN" ? 1 : languageCode === "hi-IN" ? 2 : 0);
+                    const languageIndexByCode: Record<string, number> = {
+                      "en-IN": 0, "te-IN": 1, "hi-IN": 2,
+                    };
+                    saveLearningLanguage(languageIndexByCode[languageCode] ?? 0);
                   }}
                 />
               </div>

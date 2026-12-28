@@ -13,7 +13,9 @@ npm run dev
 
 Open <http://localhost:3000>. Set `SARVAM_API_KEY` in `web/.env.local` before requesting a lesson, then restart the dev server. The key is read only by the server route; never use a `NEXT_PUBLIC_` variable or commit the environment file.
 
-Enter an open-ended topic, select English, Telugu, or Hindi, choose a difficulty and learning mode, and generate a lesson. Lessons and quiz answers are saved in browser local storage; existing saved lessons are migrated when read. Bookmarks are local to this browser. A binary-search topic also offers a fixed, interactive search simulation. Roadmap generation and voice explanations remain upcoming.
+The interface supports English, Telugu and Hindi. Language choice is stored centrally and restored across navigation and browser restarts. The supported Sarvam language codes are `en-IN`, `te-IN` and `hi-IN`. Static copy dictionaries share one key set across these three locales. Dynamic lesson, roadmap and document content continues to use the existing educational-object translation routes. Translation completeness is checked with `tests/languages.test.mjs`.
+
+Enter an open-ended topic, select English, Telugu, or Hindi, choose a difficulty and learning mode, and generate a lesson. Lessons and quiz answers are saved in browser local storage; existing saved lessons are migrated when read. Bookmarks are local to this browser. A binary-search topic also offers a fixed, interactive search simulation. Roadmaps and voice explanations use live Sarvam-backed routes when configured.
 
 The Personalized Roadmap Studio's learning-goal field includes the existing Saaras voice input. It uses automatic silence detection, recording status/waveform, cancellation and transcription, and fills the editable 180-character goal field. The selected roadmap output language is not changed by voice recognition/detected language callbacks.
 
@@ -53,6 +55,7 @@ The server calls `POST https://api.sarvam.ai/v2/chat/completions` with `sarvam-1
 
 ```powershell
 npm run test:fixtures
+npm test
 npm run lint
 npm run typecheck
 npm run build

@@ -8,7 +8,7 @@ import { VoiceInput } from "./voice-input";
 import { z } from "zod";
 
 type Props = {
-  initialLanguage: "English" | "Telugu" | "Hindi";
+  initialLanguage: MayuraLanguage;
   onContinue: (topic: string) => void;
 };
 
@@ -167,7 +167,7 @@ function loadSavedRoadmaps() {
 }
 
 export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
-  const copy = uiCopy[initialLanguage];
+  const copy = uiCopy[initialLanguage as "English" | "Telugu" | "Hindi"] ?? uiCopy.English;
   const [initialActive] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(ACTIVE_ROADMAP_KEY) ?? "null");
@@ -179,7 +179,7 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
   const [skillLevel, setSkillLevel] = useState("Beginner");
   const [duration, setDuration] = useState("1 month");
   const [dailyMinutes, setDailyMinutes] = useState(30);
-  const [language, setLanguage] = useState<"English" | "Telugu" | "Hindi">(initialLanguage);
+  const [language, setLanguage] = useState<MayuraLanguage>(initialLanguage);
   const [roadmap, setRoadmap] = useState<Roadmap | null>(initialActive?.roadmap ?? null);
   const [completedModules, setCompletedModules] = useState<string[]>(initialActive?.completedModules ?? []);
   const [savedRoadmaps, setSavedRoadmaps] = useState<StoredRoadmap[]>(loadSavedRoadmaps);

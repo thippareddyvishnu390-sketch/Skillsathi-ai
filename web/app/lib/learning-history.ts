@@ -221,7 +221,8 @@ export function useLearningLanguage() {
 
 export function saveLearningLanguage(language: number) {
   try {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, String(language));
+    const safeLanguage = Number.isInteger(language) && language >= 0 && language <= 2 ? language : 0;
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, String(safeLanguage));
     notifyStorageChanged();
   } catch {}
 }

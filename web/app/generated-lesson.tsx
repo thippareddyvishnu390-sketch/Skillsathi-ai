@@ -451,10 +451,14 @@ function AdaptiveResults({
   const [practiceAnswers, setPracticeAnswers] = useState<Record<number, number>>({});
   const [adaptiveError, setAdaptiveError] = useState<string | null>(null);
   const [loading, setLoading] = useState<"reteach" | "practice" | null>(null);
-  const performance = calculateConceptPerformance(
-    section.questions,
-    answers,
-    section.questions.map((question) => question.correctAnswerIndex),
+  const performance = useMemo(
+    () =>
+      calculateConceptPerformance(
+        section.questions,
+        answers,
+        section.questions.map((question) => question.correctAnswerIndex),
+      ),
+    [answers, section.questions],
   );
   const weak = performance.filter((concept) => concept.needsImprovement);
   const practiceConcepts = weak.length ? weak : performance.slice(0, 3);
@@ -588,7 +592,9 @@ function AdaptiveResults({
                 <p><strong>Real-world example:</strong> {item.realWorldExample}</p>
                 {item.visualExplanation && <p><strong>Visual explanation:</strong> {item.visualExplanation}</p>}
                 <ul>{item.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul>
-                <VoiceTeacher text={narration} languageCode={language === "Telugu" ? "te-IN" : language === "Hindi" ? "hi-IN" : "en-IN"} />
+                <VoiceTeacher text={narration} languageCode={({
+                  English: "en-IN", Telugu: "te-IN", Hindi: "hi-IN",
+                } as const)[language]} />
               </article>
             );
           })}
@@ -933,6 +939,10 @@ export function GeneratedLessonView({
     } catch {}
   }, [sessionKey]);
   const [generatedSections, setGeneratedSections] = useState<Partial<Record<GeneratedSectionId, GeneratedSection>>>({});
+  const generatedSectionsRef = useRef(generatedSections);
+  useEffect(() => {
+    generatedSectionsRef.current = generatedSections;
+  }, [generatedSections]);
   const quizSection = generatedSections.quiz;
   const quizQuestions = quizSection?.id === "quiz" ? quizSection.questions : [];
   const [sectionLoading, setSectionLoading] = useState(false);
@@ -942,6 +952,7 @@ export function GeneratedLessonView({
     if (previousLanguageRef.current !== language) {
       previousLanguageRef.current = language;
       setGeneratedSections({});
+      generatedSectionsRef.current = {};
     }
   }, [language]);
   const [quizQuestionCount, setQuizQuestionCount] = useState<10 | 15 | 20>(savedQuizQuestionCount);
@@ -979,7 +990,7 @@ export function GeneratedLessonView({
   const loadSection = useCallback(async (sectionId: GeneratedSectionId, force = false) => {
     const cacheKey = `skillsathi.lesson-section.v2:${lesson.topic.toLocaleLowerCase()}:${language}:${lesson.difficulty}:${sectionId}${sectionId === "quiz" ? `:${quizQuestionCount}` : ""}`;
     if (!force) {
-      const existing = generatedSections[sectionId];
+      const existing = generatedSectionsRef.current[sectionId];
       if (existing && (sectionId !== "quiz" || (existing.id === "quiz" && existing.questions.length === quizQuestionCount))) {
         return;
       }
@@ -992,7 +1003,11 @@ export function GeneratedLessonView({
             parsed.data.id === sectionId &&
             (sectionId !== "quiz" || (parsed.data.id === "quiz" && parsed.data.questions.length === quizQuestionCount))
           ) {
-            setGeneratedSections((current) => ({ ...current, [sectionId]: parsed.data }));
+            setGeneratedSections((current) => {
+              const next = { ...current, [sectionId]: parsed.data };
+              generatedSectionsRef.current = next;
+              return next;
+            });
             return;
           }
           localStorage.removeItem(cacheKey);
@@ -1018,7 +1033,7 @@ export function GeneratedLessonView({
           .map((block) => block.type === "concept" ? `${block.title}: ${block.explanation}` : "")
           .join("\n")
           .slice(0, 700);
-        const overview = generatedSections.overview;
+        const overview = generatedSectionsRef.current.overview;
         const learningObjectives = overview?.id === "overview"
           ? overview.parts.filter((part) => /objective|learn|goal/i.test(part.heading)).map((part) => part.heading).slice(0, 8)
           : [];
@@ -1062,7 +1077,11 @@ export function GeneratedLessonView({
             [sectionId]: "Section generated, but browser storage is unavailable; it will not be cached.",
           }));
         }
-        setGeneratedSections((current) => ({ ...current, [sectionId]: parsed.data.section }));
+        setGeneratedSections((current) => {
+          const next = { ...current, [sectionId]: parsed.data.section };
+          generatedSectionsRef.current = next;
+          return next;
+        });
       } catch (error) {
         setSectionErrors((current) => ({
           ...current,
@@ -1078,7 +1097,7 @@ export function GeneratedLessonView({
     } finally {
       sectionLoads.current.delete(inFlightKey);
     }
-  }, [documentContext, generatedSections, language, lesson, quizQuestionCount]);
+  }, [documentContext, language, lesson, quizQuestionCount]);
 
   useEffect(() => {
     void loadSection(activeTab);
@@ -1162,7 +1181,9 @@ export function GeneratedLessonView({
   const activeNarration = activeTab === "flashcards"
     ? flashcardNarration
     : sectionNarration(activeGenerated);
-  const ttsLanguage = language === "English" ? "en-IN" : language === "Telugu" ? "te-IN" : "hi-IN";
+  const ttsLanguage = ({
+    English: "en-IN", Telugu: "te-IN", Hindi: "hi-IN",
+  } as const)[language];
 
   return (
     <section className="learning-studio wrap">

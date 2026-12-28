@@ -250,7 +250,11 @@ function currentFactAnswer(language: LessonLanguage) {
 
 function hasRequestedScript(text: string, language: LessonLanguage) {
   if (language === "English") return true;
-  const range = language === "Telugu" ? [0x0c00, 0x0c7f] : [0x0900, 0x097f];
+  const ranges: Partial<Record<LessonLanguage, [number, number]>> = {
+    Telugu: [0x0c00, 0x0c7f], Hindi: [0x0900, 0x097f],
+  };
+  const range = ranges[language];
+  if (!range) return true;
   return Array.from(text).some((character) => {
     const codePoint = character.codePointAt(0) ?? 0;
     return codePoint >= range[0] && codePoint <= range[1];

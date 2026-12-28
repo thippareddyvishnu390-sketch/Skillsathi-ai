@@ -1,4 +1,11 @@
 @import "tailwindcss";
+:root {
+  --native-indic-font: "Noto Sans Devanagari", "Noto Sans Telugu",
+    sans-serif;
+}
+main[lang="hi"], main[lang="te"] {
+  font-family: var(--native-indic-font);
+}
 *,
 *::before,
 *::after {

@@ -12,9 +12,7 @@ export const runtime = "nodejs";
 const ALLOWED_TYPES = SUPPORTED_SARVAM_AUDIO_TYPES;
 const MAX_BYTES = 5 * 1024 * 1024;
 const LANGUAGE_CODES = new Set([
-  "unknown", "en-IN", "hi-IN", "te-IN", "as-IN", "bn-IN", "gu-IN",
-  "kn-IN", "kok-IN", "mai-IN", "ml-IN", "mni-IN", "mr-IN", "ne-IN",
-  "od-IN", "pa-IN", "sa-IN", "sat-IN", "sd-IN", "ta-IN", "ur-IN",
+  "unknown", "en-IN", "hi-IN", "te-IN",
 ]);
 
 function json(body: object, status = 200) {

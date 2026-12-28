@@ -7,7 +7,7 @@ type Props = {
   text: string;
   languageCode: "en-IN" | "hi-IN" | "te-IN";
   allowLanguageSelection?: boolean;
-  onLanguageChange?: (languageCode: "en-IN" | "hi-IN" | "te-IN") => void;
+  onLanguageChange?: (languageCode: Props["languageCode"]) => void;
 };
 
 type CacheEntry = { url: string; blob: Blob };
@@ -53,7 +53,11 @@ export function VoiceTeacher({
       return prefs && typeof prefs === "object" ? prefs : {};
     } catch { return {}; }
   });
-  const [speaker, setSpeaker] = useState(typeof initialPrefs.speaker === "string" ? initialPrefs.speaker : "shubh_enhi_ads");
+  const [speaker, setSpeaker] = useState(
+    typeof initialPrefs.speaker === "string" && initialPrefs.speaker !== "shubh"
+      ? initialPrefs.speaker
+      : "shubh_enhi_ads",
+  );
   const [speed, setSpeed] = useState(typeof initialPrefs.speed === "number" && initialPrefs.speed > 0 ? initialPrefs.speed : 1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +98,8 @@ export function VoiceTeacher({
       setError("No readable section text is available.");
       return;
     }
-    const key = hash(`${text}|${languageCode}|${speaker}|bulbul:v4-flash|24000|${1}`);
+    const model = speaker === "shubh" ? "bulbul:v3" : "bulbul:v4-flash";
+    const key = hash(`${text}|${languageCode}|${speaker}|${model}|24000|${1}`);
     const cached = cache.get(key);
     if (cached) {
       ownUrlRef.current = cached.url;
@@ -169,7 +174,7 @@ export function VoiceTeacher({
           ["shubh_enhi_ads", "Shubh — default"],
           ["simran_en_customer", "Simran — female / English"],
         ]
-      : [["shubh_enhi_ads", "Shubh — default"]];
+        : [["shubh_enhi_ads", "Shubh — default"]];
 
   return (
     <section className="voice-teacher">
@@ -185,7 +190,7 @@ export function VoiceTeacher({
               {allowLanguageSelection ? (
                 <select
                   value={languageCode}
-                  onChange={(event) => onLanguageChange?.(event.target.value as "en-IN" | "hi-IN" | "te-IN")}
+                  onChange={(event) => onLanguageChange?.(event.target.value as Props["languageCode"])}
                 >
                   <option value="en-IN">English (en-IN)</option>
                   <option value="te-IN">Telugu (te-IN)</option>

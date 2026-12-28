@@ -9,8 +9,11 @@
     "typecheck": "tsc --noEmit",
     "build": "next build",
     "start": "next start",
+    "test": "npm run test:fixtures && npm run test:sarvam && node --experimental-strip-types --test tests/adaptive.test.mjs tests/roadmap-response.test.mjs tests/languages.test.mjs",
     "test:fixtures": "node --experimental-strip-types --test tests/lesson-fixtures.test.mjs",
-    "test:sarvam": "node --experimental-strip-types --test tests/sarvam-speech.test.mjs"
+    "test:sarvam": "node --experimental-strip-types --test tests/sarvam-speech.test.mjs",
+    "test:adaptive": "node --experimental-strip-types --test tests/adaptive.test.mjs",
+    "test:roadmap": "node --experimental-strip-types --test tests/roadmap-response.test.mjs"
   },
   "keywords": [],
   "author": "",
