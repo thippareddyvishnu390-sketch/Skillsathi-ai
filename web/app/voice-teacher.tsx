@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LoaderCircle, Pause, Play, RotateCcw, Square, Volume2 } from "lucide-react";
+import { copy } from "./lib/copy";
+import { useLearningLanguage } from "./lib/learning-history";
 
 type Props = {
   text: string;
@@ -46,6 +48,8 @@ export function VoiceTeacher({
   allowLanguageSelection = false,
   onLanguageChange,
 }: Props) {
+  const languageIndex = useLearningLanguage();
+  const labels = copy[languageIndex] ?? copy[0];
   const [open, setOpen] = useState(true);
   const [initialPrefs] = useState(() => {
     try {
@@ -166,48 +170,48 @@ export function VoiceTeacher({
 
   const speakers = languageCode === "hi-IN"
     ? [
-        ["shubh_enhi_ads", "Shubh — male / default"],
+        ["shubh_enhi_ads", `Shubh — ${labels.voiceDefault}`],
         ["ishita_hi_ads", "Ishita — female"],
       ]
     : languageCode === "en-IN"
       ? [
-          ["shubh_enhi_ads", "Shubh — default"],
+          ["shubh_enhi_ads", `Shubh — ${labels.voiceDefault}`],
           ["simran_en_customer", "Simran — female / English"],
         ]
-        : [["shubh_enhi_ads", "Shubh — default"]];
+        : [["shubh_enhi_ads", `Shubh — ${labels.voiceDefault}`]];
 
   return (
     <section className="voice-teacher">
       <button type="button" data-tour="bulbul-voice" className="voice-teacher-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        <span>Listen to this section</span>
+        <span>{labels.voiceListen}</span>
         <ChevronDown aria-hidden="true" />
       </button>
       {open && (
         <div className="voice-teacher-body">
           <div className="voice-teacher-settings">
             <label>
-              Language
+              {labels.voiceLanguage}
               {allowLanguageSelection ? (
                 <select
                   value={languageCode}
                   onChange={(event) => onLanguageChange?.(event.target.value as Props["languageCode"])}
                 >
-                  <option value="en-IN">English (en-IN)</option>
-                  <option value="te-IN">Telugu (te-IN)</option>
-                  <option value="hi-IN">Hindi (hi-IN)</option>
+                  <option value="en-IN">English</option>
+                  <option value="te-IN">తెలుగు</option>
+                  <option value="hi-IN">हिन्दी</option>
                 </select>
               ) : (
-                <strong>{languageCode}</strong>
+                <strong>{languageCode === "te-IN" ? "తెలుగు" : languageCode === "hi-IN" ? "हिन्दी" : "English"}</strong>
               )}
             </label>
             <label>
-              Speaker
+              {labels.voiceSpeaker}
               <select value={speaker} onChange={(event) => setSpeaker(event.target.value)}>
                 {speakers.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             <label>
-              Speed
+              {labels.voiceSpeed}
               <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
                 {[0.75, 1, 1.25, 1.5, 2].map((value) => <option key={value} value={value}>{value}x</option>)}
               </select>
@@ -215,9 +219,9 @@ export function VoiceTeacher({
           </div>
           <button type="button" className="voice-teacher-primary" onClick={() => void generate()} disabled={loading}>
             {loading ? <LoaderCircle className="animate-spin" /> : <Play />}
-            {loading ? "Generating voice…" : audioUrl ? "Replay voice" : "Generate voice explanation"}
+            {loading ? labels.voiceGenerating : audioUrl ? labels.voiceReplay : labels.voiceGenerate}
           </button>
-          {error && <div className="voice-teacher-error" role="alert"><span>{error}</span><button type="button" onClick={() => void generate()}>Retry</button></div>}
+          {error && <div className="voice-teacher-error" role="alert"><span>{error}</span><button type="button" onClick={() => void generate()}>{labels.voiceRetry}</button></div>}
           {audioUrl && (
             <div className="voice-player">
               <audio
@@ -231,11 +235,11 @@ export function VoiceTeacher({
                 onPause={() => setPlaying(false)}
               />
               <div className="voice-player-buttons">
-                <button type="button" onClick={() => audioRef.current?.paused ? void audioRef.current.play() : audioRef.current?.pause()} aria-label="Play or pause">
+                <button type="button" onClick={() => audioRef.current?.paused ? void audioRef.current.play() : audioRef.current?.pause()} aria-label={labels.voicePlayPause}>
                   {playing ? <Pause /> : <Play />}
                 </button>
-                <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = 0; void audioRef.current?.play(); }}><RotateCcw /> Replay</button>
-                <button type="button" onClick={stop}><Square /> Stop</button>
+                <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = 0; void audioRef.current?.play(); }}><RotateCcw /> {labels.voiceReplayAction}</button>
+                <button type="button" onClick={stop}><Square /> {labels.voiceStop}</button>
                 <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - 10); }}>-10s</button>
                 <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = Math.min(duration, audioRef.current.currentTime + 10); }}>+10s</button>
               </div>

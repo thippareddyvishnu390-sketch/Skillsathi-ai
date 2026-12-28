@@ -321,9 +321,9 @@ export function RoadmapStudio({ initialLanguage, onContinue }: Props) {
           </label>
           <label>{copy.preferredLanguage}
             <select data-tour="roadmap-language" value={language} onChange={(event) => setLanguage(event.target.value as typeof language)}>
-              <option value="English">{initialLanguage === "Telugu" ? "ఇంగ్లీష్" : initialLanguage === "Hindi" ? "अंग्रेज़ी" : "English"}</option>
-              <option value="Telugu">{initialLanguage === "Telugu" ? "తెలుగు" : initialLanguage === "Hindi" ? "तेलुगु" : "Telugu"}</option>
-              <option value="Hindi">{initialLanguage === "Telugu" ? "హిందీ" : initialLanguage === "Hindi" ? "हिन्दी" : "Hindi"}</option>
+              <option value="English">English</option>
+              <option value="Telugu">తెలుగు</option>
+              <option value="Hindi">हिन्दी</option>
             </select>
           </label>
         </div>

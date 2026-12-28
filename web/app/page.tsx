@@ -710,29 +710,29 @@ export default function Home() {
 
             <section id="roadmap-intro" className="wrap blockSection feature-split roadmap-section" data-tour="roadmap-preview">
               <div className="roadmap-graphic box">
-                <span className="roadmap-graphic-title"><Rocket /> Your learning goal</span>
-                {["Build the foundations", "Practice the essentials", "Put it to work"].map((item, index) => (
+                <span className="roadmap-graphic-title"><Rocket /> {labels.roadmapLearningGoal}</span>
+                {[labels.roadmapFoundation, labels.roadmapPractice, labels.roadmapApply].map((item, index) => (
                   <div className="roadmap-step" key={item}><span>{`0${index + 1}`}</span><strong>{item}</strong><ArrowRight size={17} /></div>
                 ))}
               </div>
               <div>
-                <span className="eyebrow">Personalized learning</span>
+                <span className="eyebrow">{labels.roadmapPersonalized}</span>
                 <h2>{labels.roadmapTitle}</h2>
                 <p>{labels.roadmapText}</p>
-                <Button asChild><a href="#roadmap" data-tour="roadmap-preview-action">Generate my roadmap<ArrowRight /></a></Button>
+                <Button asChild><a href="#roadmap" data-tour="roadmap-preview-action">{labels.roadmapGenerate}<ArrowRight /></a></Button>
               </div>
             </section>
 
             <section id="voice" className="wrap blockSection feature-split voice-section">
               <div>
-                <span className="eyebrow">Voice learning</span>
+                <span className="eyebrow">{labels.voice}</span>
                 <h2>{labels.voiceTitle}</h2>
                 <p>{labels.voiceText}</p>
                 <Button asChild><a href="#topic-form" onClick={(event) => {
                   event.preventDefault();
                   document.getElementById("topic-form")?.scrollIntoView({ behavior: "smooth" });
                   document.getElementById("learning-topic")?.focus();
-                }}><GraduationCap /> Start Voice Learning</a></Button>
+                }}><GraduationCap /> {labels.voiceStart}</a></Button>
               </div>
               <div className="voice-card box voice-card-functional" data-tour="bulbul-preview" aria-label="Voice learning preview">
                 <VoiceTeacher

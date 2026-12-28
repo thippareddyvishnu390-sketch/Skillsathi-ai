@@ -440,11 +440,13 @@ function AdaptiveResults({
   answers,
   topic,
   language,
+  labels,
 }: {
   section: Extract<GeneratedSection, { id: "quiz" }>;
   answers: Record<number, number>;
   topic: string;
   language: LessonLanguage;
+  labels: Copy;
 }) {
   const [reteach, setReteach] = useState<z.infer<typeof ReteachResponseSchema> | null>(null);
   const [practice, setPractice] = useState<z.infer<typeof PracticeQuestionSchema>[] | null>(null);
@@ -646,6 +648,7 @@ function GeneratedQuiz({
   onProgress,
   topic,
   language,
+  labels,
 }: {
   section: Extract<GeneratedSection, { id: "quiz" }>;
   answers: Record<number, number>;
@@ -659,6 +662,7 @@ function GeneratedQuiz({
   }) => void;
   topic: string;
   language: LessonLanguage;
+  labels: Copy;
 }) {
   const [active, setActive] = useState(0);
   const [reviewIncorrect, setReviewIncorrect] = useState(false);
@@ -743,9 +747,9 @@ function GeneratedQuiz({
           <p>{wrongIndexes.length ? `${wrongIndexes.length} concepts need another look.` : "All questions correct."}</p>
           <div className="quiz-controls">
             {wrongIndexes.length > 0 && <button type="button" className="studio-back" onClick={() => { setReviewIncorrect(true); setActive(0); }}>Review incorrect answers ({wrongIndexes.length})</button>}
-            <button type="button" className="studio-back" onClick={retry}>Retry quiz</button>
-          </div>
-          <AdaptiveResults section={section} answers={answers} topic={topic} language={language} />
+            <button type="button" className="studio-back" onClick={retry}>{labels.retry}</button>
+              </div>
+              <AdaptiveResults section={section} answers={answers} topic={topic} language={language} labels={labels} />
         </div>
       )}
     </section>
@@ -1144,17 +1148,17 @@ export function GeneratedLessonView({
   }
 
   const sectionTitles: Record<StudioSectionId, string> = {
-    overview: "Overview",
-    visual: "Visual explanation",
-    "how-it-works": "How it works",
-    examples: "Real-world examples",
-    "deep-dive": "Deep dive",
-    mistakes: "Common mistakes",
-    applications: "Applications",
-    interview: "Interview questions",
-    quiz: "Quick quiz",
-    flashcards: "Flashcards",
-    projects: "Mini projects",
+    overview: labels.sectionOverview,
+    visual: labels.sectionVisual,
+    "how-it-works": labels.sectionHowItWorks,
+    examples: labels.sectionExamples,
+    "deep-dive": labels.sectionDeepDive,
+    mistakes: labels.sectionMistakes,
+    applications: labels.sectionApplications,
+    interview: labels.sectionInterview,
+    quiz: labels.sectionQuiz,
+    flashcards: labels.sectionFlashcards,
+    projects: labels.sectionProjects,
   };
   const tabs = ([
     "overview",
@@ -1495,14 +1499,15 @@ export function GeneratedLessonView({
           </section>
         )}
         {activeGenerated?.id === "quiz" && (
-          <GeneratedQuiz
-            section={activeGenerated}
-            answers={answers}
-            setAnswers={setAnswers}
-            onProgress={onProgress}
-            topic={lesson.topic}
-            language={language}
-          />
+         <GeneratedQuiz
+  section={activeGenerated}
+  answers={answers}
+  setAnswers={setAnswers}
+  onProgress={onProgress}
+  topic={lesson.topic}
+  language={language}
+  labels={labels}
+/>
         )}
         {activeGenerated?.id === "flashcards" && (
           <GeneratedFlashcards section={activeGenerated} topic={lesson.topic} onVisibleText={setFlashcardNarration} />

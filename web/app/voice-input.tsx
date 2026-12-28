@@ -2,6 +2,8 @@
 
 import { Mic, RotateCcw, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { copy } from "./lib/copy";
+import { useLearningLanguage } from "./lib/learning-history";
 
 type Props = {
   languageCode: string;
@@ -53,6 +55,8 @@ function filenameForMimeType(mimeType: string) {
 }
 
 export function VoiceInput({ languageCode, variant = "topic", labels, onTranscript, onDetectedLanguage }: Props) {
+  const langIndex = useLearningLanguage();
+  const uiLabels = copy[langIndex] ?? copy[0];
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -112,7 +116,7 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
         !navigator.mediaDevices?.getUserMedia ||
         typeof MediaRecorder === "undefined" ||
         typeof AudioContext === "undefined") {
-      setError("Audio recording is not supported by this browser.");
+      setError(uiLabels.micUnsupported);
       return;
     }
     if (requestRef.current) return;
@@ -125,7 +129,7 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
           "ended",
           () => {
             if (recorderRef.current?.state === "recording") {
-              setError("Microphone access was interrupted.");
+              setError(uiLabels.micInterrupted);
               stop();
             }
           },
@@ -142,13 +146,13 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
       recorder.onstop = () => {
         const recorderMimeType = recorder.mimeType || "audio/webm";
         if (!chunksRef.current.length) {
-          setError("The recording contained no audio data. Please try again.");
+          setError(uiLabels.micNoAudio);
           cleanupTracks();
           return;
         }
         const blob = new Blob(chunksRef.current, { type: recorderMimeType });
         if (!blob.size) {
-          setError("The recording contained no audio data. Please try again.");
+          setError(uiLabels.micNoAudio);
           cleanupTracks();
           return;
         }
@@ -256,9 +260,9 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
       }, 250);
     } catch (caught) {
       const domError = caught as DOMException;
-      if (domError?.name === "NotAllowedError") setError("Microphone permission was denied.");
-      else if (domError?.name === "NotFoundError") setError("No microphone was found.");
-      else setError("The microphone could not be started.");
+      if (domError?.name === "NotAllowedError") setError(uiLabels.micPermissionDenied);
+      else if (domError?.name === "NotFoundError") setError(uiLabels.micNotFound);
+      else setError(uiLabels.micStartFailed);
       cleanupTracks();
     } finally {
       requestRef.current = false;
@@ -295,7 +299,7 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
       recorderRef.current.stop();
     }
     chunksRef.current = [];
-    if (noSpeech) setError("No speech was detected. Please try again.");
+    if (noSpeech) setError(uiLabels.micNoSpeech);
     setRecording(false);
     setLevels(Array(24).fill(3));
     cleanupTracks();
@@ -328,7 +332,7 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
       onTranscript(payload.transcript);
       onDetectedLanguage?.(payload.language_code ?? null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Transcription failed.");
+      setError(caught instanceof Error ? caught.message : uiLabels.micTranscriptionFailed);
     } finally {
       requestRef.current = false;
       setTranscribing(false);
@@ -347,13 +351,13 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
             </div>
           </div>
           <div className="recording-actions">
-            <button type="button" className="voice-action stop" onClick={stop}><Square size={15} /> Stop</button>
-            <button type="button" className="voice-action" onClick={() => cancel()}><X size={16} /> Cancel</button>
+            <button type="button" className="voice-action stop" onClick={stop}><Square size={15} /> {uiLabels.voiceStop}</button>
+            <button type="button" className="voice-action" onClick={() => cancel()}><X size={16} /> {uiLabels.voiceCancel}</button>
           </div>
         </div>
       ) : (
         <div className="topic-voice-controls">
-          <button type="button" data-tour="voice-microphone" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label="Start voice recording">
+          <button type="button" data-tour="voice-microphone" className="microphone-button" onClick={() => void start()} disabled={transcribing} aria-label={labels.ask}>
             <Mic size={20} />
           </button>
           <button type="button" data-tour="voice-microphone" className="mobile-voice-button" onClick={() => void start()} disabled={transcribing} aria-label={labels.ask}>
@@ -366,26 +370,26 @@ export function VoiceInput({ languageCode, variant = "topic", labels, onTranscri
           <span className="voice-language-support">{labels.languages}</span>
         </div>
       )}
-      {transcribing && <p className="voice-status" role="status">Transcribing…</p>}
+      {transcribing && <p className="voice-status" role="status">{uiLabels.voiceTranscribing}</p>}
       {process.env.NODE_ENV === "development" && previewUrl && (
         <div className="voice-preview">
           <audio controls src={previewUrl} />
           <div className="voice-preview-actions">
-            <a href={previewUrl} download={`recording${filenameForMimeType(preferredMimeType()).replace("recording", "")}`}>Download recording</a>
-            <button type="button" onClick={dismissPreview}>Clear preview</button>
+            <a href={previewUrl} download={`recording${filenameForMimeType(preferredMimeType()).replace("recording", "")}`}>{uiLabels.voiceDownloadRecording}</a>
+            <button type="button" onClick={dismissPreview}>{uiLabels.voiceClearPreview}</button>
           </div>
         </div>
       )}
       {process.env.NODE_ENV !== "development" && previewUrl && (
         <div className="voice-preview">
           <audio controls src={previewUrl} />
-          <button type="button" onClick={dismissPreview}>Clear preview</button>
+          <button type="button" onClick={dismissPreview}>{uiLabels.voiceClearPreview}</button>
         </div>
       )}
       {error && (
         <div className="voice-error" role="alert">
           <span>{error}</span>
-          <button type="button" onClick={() => lastBlobRef.current && void transcribe(lastBlobRef.current, recordingDurationRef.current)} disabled={!lastBlobRef.current}><RotateCcw size={15} /> Retry</button>
+          <button type="button" onClick={() => lastBlobRef.current && void transcribe(lastBlobRef.current, recordingDurationRef.current)} disabled={!lastBlobRef.current}><RotateCcw size={15} /> {uiLabels.voiceRetry}</button>
         </div>
       )}
     </div>

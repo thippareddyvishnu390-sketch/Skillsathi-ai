@@ -5,8 +5,9 @@ import { ArrowLeft, FileText, LoaderCircle, Upload } from "lucide-react";
 import Link from "next/link";
 import { GeneratedLessonView } from "../generated-lesson";
 import { copy } from "../lib/copy";
-import { LessonResponseSchema, type Lesson, type LessonLanguage } from "../lib/lesson-schema";
+import { LessonResponseSchema, type Lesson } from "../lib/lesson-schema";
 import { translateTexts, type MayuraLanguage } from "../lib/mayura";
+import { saveLearningLanguage, useLearningLanguage } from "../lib/learning-history";
 
 type ParsedBlock = { text: string; heading: string };
 const DOCUMENT_SESSION_KEY = "skillsathi.document-session.v1";
@@ -36,10 +37,13 @@ function collectText(value: unknown, depth = 0): ParsedBlock[] {
 }
 
 export default function DocumentsPage() {
+  const langIndex = useLearningLanguage();
+  const labels = copy[langIndex] ?? copy[0];
+  const globalLanguage = (["English", "Telugu", "Hindi"] as const)[langIndex] ?? "English";
   const [file, setFile] = useState<File | null>(null);
-  const [language, setLanguage] = useState<LessonLanguage>("English");
+  const language = globalLanguage;
+  const documentLanguage = langIndex === 1 ? "te-IN" : langIndex === 2 ? "hi-IN" : "en-IN";
   const [difficulty, setDifficulty] = useState<"beginner" | "intermediate" | "advanced">("beginner");
-  const [documentLanguage, setDocumentLanguage] = useState("en-IN");
   const [status, setStatus] = useState("Choose a PDF");
   const [error, setError] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<ParsedBlock[]>([]);
@@ -52,6 +56,7 @@ export default function DocumentsPage() {
   const [submitting, setSubmitting] = useState(false);
   const cancelRef = useRef(false);
   const submitRef = useRef(false);
+
   const topicOptions = Array.from(new Set([
     ...blocks
       .map((block) => block.heading.trim())
@@ -268,7 +273,7 @@ export default function DocumentsPage() {
     return (
       <main className="document-learning-page">
         <div className="document-studio-actions">
-          <button type="button" className="studio-back" onClick={() => setLesson(null)}><ArrowLeft /> Back to document</button>
+          <button type="button" className="studio-back" onClick={() => setLesson(null)}><ArrowLeft /> {labels.documentBackToDocument}</button>
         </div>
         <GeneratedLessonView
           lesson={lesson}
@@ -291,51 +296,51 @@ export default function DocumentsPage() {
 
   return (
     <main className="document-learning-page wrap">
-      <Link href="/" className="studio-back"><ArrowLeft /> Back home</Link>
-      <button type="button" className="studio-back" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "documents" } }))}>Take a Tour</button>
+      <Link href="/" className="studio-back"><ArrowLeft /> {labels.documentBackHome}</Link>
+      <button type="button" className="studio-back" onClick={() => window.dispatchEvent(new CustomEvent("skillsathi:start-tour", { detail: { kind: "documents" } }))}>{labels.documentTour}</button>
       <section className="document-hero box">
-        <span className="eyebrow"><FileText /> Document Learning Studio</span>
-        <h1>Turn study PDFs into grounded lessons.</h1>
-        <p>Upload notes or syllabus material, choose a chapter, then create a lesson from the document excerpt.</p>
+        <span className="eyebrow"><FileText /> {labels.documentStudio}</span>
+        <h1>{labels.documentHeroTitle}</h1>
+        <p>{labels.documentHeroText}</p>
       </section>
       <section className="document-card box" data-tour="document-content">
         <label className="document-upload">
           <Upload />
-          <span>{file ? file.name : "Choose PDF (maximum 4 MB)"}</span>
+          <span>{file ? file.name : labels.documentChoosePdf}</span>
           <input type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
         <div className="document-settings">
-          <label>Document language<select data-tour="document-settings" value={documentLanguage} onChange={(event) => setDocumentLanguage(event.target.value)}><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option></select></label>
-          <label>Lesson language<select data-tour="document-language" value={language} onChange={(event) => setLanguage(event.target.value as LessonLanguage)}><option>English</option><option>Telugu</option><option>Hindi</option></select></label>
-          <label>Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+          <label>{labels.documentLanguage}<select data-tour="document-settings" value={documentLanguage} onChange={(event) => saveLearningLanguage(event.target.value === "te-IN" ? 1 : event.target.value === "hi-IN" ? 2 : 0)}><option value="en-IN">English</option><option value="te-IN">తెలుగు</option><option value="hi-IN">हिन्दी</option></select></label>
+          <label>{labels.documentLessonLanguage}<select data-tour="document-language" value={language} onChange={(event) => saveLearningLanguage(event.target.value === "Telugu" ? 1 : event.target.value === "Hindi" ? 2 : 0)}><option value="English">English</option><option value="Telugu">తెలుగు</option><option value="Hindi">हिन्दी</option></select></label>
+          <label>{labels.documentDifficulty}<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)}><option value="beginner">{labels.difficulty_beginner}</option><option value="intermediate">{labels.difficulty_intermediate}</option><option value="advanced">{labels.difficulty_advanced}</option></select></label>
         </div>
         <div className="document-actions">
-          <button type="button" className="document-primary" disabled={!file || submitting} onClick={() => void submitDocument()}>{submitting ? <LoaderCircle className="animate-spin" /> : <Upload />} Parse document</button>
-          {submitting && <button type="button" className="studio-back" onClick={() => { cancelRef.current = true; }}>Cancel polling</button>}
+          <button type="button" className="document-primary" disabled={!file || submitting} onClick={() => void submitDocument()}>{submitting ? <LoaderCircle className="animate-spin" /> : <Upload />} {labels.documentParse}</button>
+          {submitting && <button type="button" className="studio-back" onClick={() => { cancelRef.current = true; }}>{labels.documentCancelPolling}</button>}
         </div>
         <p className="document-status" role="status">{status}</p>
         {error && <p className="document-error" role="alert">{error}</p>}
       </section>
       {blocks.length > 0 && (
         <section className="document-card box">
-          <h2>Extracted document</h2>
-            <p>Extracted text is saved locally on this browser for session restoration. Uploaded PDFs are not stored; clear it anytime.</p>
+          <h2>{labels.documentExtracted}</h2>
+            <p>{labels.documentExtractedText}</p>
             <button type="button" className="studio-back" onClick={() => {
               setBlocks([]);
               setDisplayBlocks([]);
               setLesson(null);
               setSelectedTopic("");
               try { localStorage.removeItem(DOCUMENT_SESSION_KEY); } catch {}
-            }}>Clear locally saved document content</button>
-          <label>Chapter or topic
+            }}>{labels.documentClearSaved}</button>
+          <label>{labels.documentChapter}
             <select data-tour="document-chapter" value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)}>
               {topicOptions.map((topic) => <option key={topic} value={topic}>{topic}</option>)}
             </select>
           </label>
           {translationError && <p role="alert">{translationError}</p>}
-          {translatingBlocks && <p role="status">Translating extracted text…</p>}
+          {translatingBlocks && <p role="status">{labels.documentTranslating}</p>}
           <div className="document-preview" data-tour="document-preview">{(displayBlocks.length ? displayBlocks : blocks).slice(0, 40).map((block, index) => block.heading ? <h3 key={index}>{block.heading}</h3> : <p key={index}>{block.text}</p>)}</div>
-          <button type="button" className="document-primary" disabled={submitting} onClick={() => void generateLesson()}>Generate document-grounded lesson</button>
+          <button type="button" className="document-primary" disabled={submitting} onClick={() => void generateLesson()}>{labels.documentGenerate}</button>
         </section>
       )}
     </main>
