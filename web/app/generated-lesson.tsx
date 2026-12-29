@@ -44,6 +44,49 @@ import {
 import { z } from "zod";
 import { translateEducationalObject, type MayuraLanguage } from "./lib/mayura";
 
+const studioTranslations: Record<string, [string, string]> = {
+  "Regenerate section": ["విభాగాన్ని మళ్లీ రూపొందించండి", "अनुभाग फिर बनाएँ"],
+  "Questions": ["ప్రశ్నలు", "प्रश्न"],
+  "Retry section": ["మళ్లీ ప్రయత్నించండి", "फिर कोशिश करें"],
+  "Retrying…": ["ప్రయత్నిస్తున్నాము…", "फिर कोशिश हो रही है…"],
+  "Worked example:": ["వివరణాత్మక ఉదాహరణ:", "हल किया गया उदाहरण:"],
+  "Limitation:": ["పరిమితి:", "सीमा:"],
+  "Misconception": ["అపోహ", "गलत धारणा"],
+  "Correction": ["సవరణ", "सुधार"],
+  "Why and prevention": ["కారణం మరియు నివారణ", "कारण और रोकथाम"],
+  "Problem:": ["సమస్య:", "समस्या:"],
+  "Solution:": ["పరిష్కారం:", "समाधान:"],
+  "Benefit:": ["ప్రయోజనం:", "लाभ:"],
+  "Project": ["ప్రాజెక్ట్", "परियोजना"],
+  "Objective:": ["లక్ష్యం:", "उद्देश्य:"],
+  "Prerequisites:": ["ముందస్తు పరిజ్ఞానం:", "पूर्व आवश्यकताएँ:"],
+  "Free tools:": ["ఉచిత సాధనాలు:", "मुफ्त उपकरण:"],
+  "Implementation": ["అమలు విధానం", "कार्यान्वयन"],
+  "Expected result:": ["ఆశించిన ఫలితం:", "अपेक्षित परिणाम:"],
+  "Learning outcomes:": ["అభ్యాస ఫలితాలు:", "सीखने के परिणाम:"],
+  "Scenario:": ["సందర్భం:", "परिदृश्य:"],
+  "Expected output:": ["ఆశించిన అవుట్‌పుట్:", "अपेक्षित आउटपुट:"],
+  "Outcome:": ["ఫలితం:", "परिणाम:"],
+  "Answer:": ["సమాధానం:", "उत्तर:"],
+  "Why:": ["ఎందుకు:", "क्यों:"],
+  "Example": ["ఉదాహరణ", "उदाहरण"],
+  "Question": ["ప్రశ్న", "प्रश्न"],
+  "Answered": ["సమాధానమిచ్చినవి", "उत्तर दिए गए"],
+  "All questions correct.": ["అన్ని సమాధానాలు సరైనవి.", "सभी उत्तर सही हैं।"],
+};
+
+function studioText(text: string, language: LessonLanguage) {
+  const translation = studioTranslations[text];
+
+  if (!translation || language === "English") {
+    return text;
+  }
+
+  return language === "Telugu"
+    ? translation[0]
+    : translation[1];
+}
+
 type GraphBlock = Extract<
   LessonBlock,
   { type: "flowchart" | "mind-map" | "hierarchy-tree" | "cycle-diagram" | "architecture-diagram" }
@@ -890,6 +933,7 @@ export function GeneratedLessonView({
   initialSection?: StudioSectionId;
   onNewSession?: () => void;
 }) {
+  const ui = (text: string) => studioText(text, language);
   const [lesson, setLesson] = useState(sourceLesson);
   const [translationLoading, setTranslationLoading] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
@@ -1328,7 +1372,7 @@ export function GeneratedLessonView({
         <div className="section-actions">
           {sectionLoading && <span role="status">Generating section…</span>}
           <button type="button" className="studio-back" disabled={sectionLoading} onClick={() => void loadSection(activeTab, true)}>
-            Regenerate section
+            {ui("Regenerate section")}
           </button>
         </div>
       )}
@@ -1341,7 +1385,7 @@ export function GeneratedLessonView({
       >
         {activeTab === "quiz" && (
           <label className="quiz-count-select" data-tour="quiz">
-            Questions
+  {ui("Questions")}
             <select
               value={quizQuestionCount}
               onChange={(event) => {
@@ -1369,21 +1413,23 @@ export function GeneratedLessonView({
         {sectionLoading && !activeGenerated && (
           <div className="section-loading" role="status" aria-live="polite">
             <LoaderCircle className="animate-spin" />
-            <p>Building a complete {sectionTitles[activeTab].toLocaleLowerCase()} section…</p>
+            <p>{ui("Building a complete {sectionTitles[activeTab].toLocaleLowerCase()} section…")}</p>
           </div>
         )}
         {sectionErrors[activeTab] && (
           <div className="section-generation-error" role="alert">
             <p>{sectionErrors[activeTab]}</p>
             <button type="button" className="studio-back" disabled={sectionLoading} onClick={() => void loadSection(activeTab, true)}>
-              {sectionLoading ? "Retrying…" : "Retry section"}
+              {sectionLoading ? ui("Retrying…") : ui("Retry section")}
             </button>
           </div>
         )}
         {!activeGenerated && !sectionLoading && !sectionErrors[activeTab] && (
           <div className="section-generation-error" role="alert">
-            <p>This section is not available yet.</p>
-            <button type="button" className="studio-back" onClick={() => void loadSection(activeTab, true)}>Generate section</button>
+            <p>{ui("This section is not available yet.")}</p>
+            <button type="button" className="studio-back" onClick={() => void loadSection(activeTab, true)}>
+              {ui("Generate section")}
+            </button>
           </div>
         )}
         {activeGenerated?.id === "overview" && (
@@ -1435,11 +1481,11 @@ export function GeneratedLessonView({
               <article className="generated-example" key={`${example.title}-${index}`}>
                 <span className="concept-index">Example {index + 1}</span>
                 <h3>{example.title}</h3>
-                <p><strong>Scenario:</strong> {example.scenario}</p>
+                <p><strong>{ui("Scenario:")}</strong> {example.scenario}</p>
                 <p>{example.explanation}</p>
                 <pre><code>{example.implementation}</code></pre>
-                {example.expectedOutput && <p><strong>Expected output:</strong> <code>{example.expectedOutput}</code></p>}
-                <p><strong>Outcome:</strong> {example.outcome}</p>
+                {example.expectedOutput && <p><strong>{ui("Expected output:")}</strong> <code>{example.expectedOutput}</code></p>}
+                <p><strong>{ui("Outcome:")}</strong> {example.outcome}</p>
               </article>
             ))}
           </section>
@@ -1451,8 +1497,8 @@ export function GeneratedLessonView({
               <details className="deep-dive-item" key={`${concept.title}-${index}`}>
                 <summary><strong>{concept.title}</strong><ChevronDown aria-hidden="true" /></summary>
                 <p>{concept.explanation}</p>
-                <p><strong>Worked example:</strong> {concept.workedExample}</p>
-                <p><strong>Limitation:</strong> {concept.limitation}</p>
+                <p><strong>{ui("Worked example:")}</strong> {concept.workedExample}</p>
+                <p><strong>{ui("Limitation:")}</strong> {concept.limitation}</p>
               </details>
             ))}
           </section>
@@ -1463,9 +1509,9 @@ export function GeneratedLessonView({
             {activeGenerated.mistakes.map((mistake, index) => (
               <article className="mistake-row" key={`${mistake.misconception}-${index}`}>
                 <span className="concept-index">0{index + 1}</span>
-                <div><h3>Misconception</h3><p>{mistake.misconception}</p></div>
-                <div><h3>Correction</h3><p>{mistake.correction}</p></div>
-                <div><h3>Why and prevention</h3><p>{mistake.reason}</p><p>{mistake.prevention}</p></div>
+                <div><h3>{ui("Misconception")}</h3><p>{mistake.misconception}</p></div>
+                <div><h3>{ui("Correction")}</h3><p>{mistake.correction}</p></div>
+                <div><h3>{ui("Why and prevention")}</h3><p>{mistake.reason}</p><p>{mistake.prevention}</p></div>
               </article>
             ))}
           </section>
@@ -1477,9 +1523,9 @@ export function GeneratedLessonView({
               {activeGenerated.applications.map((application, index) => (
                 <article className="application-row" key={`${application.domain}-${index}`}>
                   <h3>{application.domain}</h3>
-                  <p><strong>Problem:</strong> {application.problem}</p>
-                  <p><strong>Solution:</strong> {application.solution}</p>
-                  <p><strong>Benefit:</strong> {application.benefit}</p>
+                  <p><strong>{ui("Problem:")}</strong> {application.problem}</p>
+                  <p><strong>{ui("Solution:")}</strong> {application.solution}</p>
+                  <p><strong>{ui("Benefit:")}</strong> {application.benefit}</p>
                 </article>
               ))}
             </div>
@@ -1491,8 +1537,8 @@ export function GeneratedLessonView({
             <div className="concept-details">
               {activeGenerated.questions.map((item, index) => (
                 <details key={item.id}>
-                  <summary><span className="concept-index">{index + 1}</span><strong>{item.question}</strong><span className="difficulty-chip">{item.difficulty}</span><ChevronDown aria-hidden="true" /></summary>
-                  <div className="concept-body"><p><strong>Answer:</strong> {item.answer}</p><p><strong>Why:</strong> {item.explanation}</p></div>
+                  <summary><span className="concept-index">{index + 1}</span><strong>{item.question}</strong><span className="difficulty-chip">{labels[`difficulty_${labels[`difficulty_${item.difficulty}`]}`]}</span><ChevronDown aria-hidden="true" /></summary>
+                  <div className="concept-body"><p><strong>{ui("Answer:")}</strong> {item.answer}</p><p><strong>{ui("Why:")}</strong> {item.explanation}</p></div>
                 </details>
               ))}
             </div>
@@ -1517,14 +1563,14 @@ export function GeneratedLessonView({
             <h2>{activeGenerated.title}</h2>
             {activeGenerated.projects.map((project, index) => (
               <article className="project-guide" key={`${project.title}-${index}`}>
-                <div className="project-heading"><span className="concept-index">Project {index + 1}</span><h3>{project.title}</h3><span className="difficulty-chip">{project.difficulty}</span></div>
-                <p><strong>Objective:</strong> {project.objective}</p>
-                <p><strong>Prerequisites:</strong> {project.prerequisites.join(" · ")}</p>
-                <p><strong>Free tools:</strong> {project.freeTools.join(" · ")}</p>
-                <h4>Implementation</h4>
+                <div className="project-heading"><span className="concept-index">{ui("Project")} {index + 1}</span><h3>{project.title}</h3><span className="difficulty-chip">{labels[`difficulty_${project.difficulty}`]}</span></div>
+                <p><strong>{ui("Objective:")}</strong> {project.objective}</p>
+                <p><strong>{ui("Prerequisites:")}</strong> {project.prerequisites.join(" · ")}</p>
+                <p><strong>{ui("Free tools:")}</strong> {project.freeTools.join(" · ")}</p>
+                <h4>{ui("Implementation")}</h4>
                 <ol>{project.steps.map((step, stepIndex) => <li key={`${stepIndex}-${step}`}>{step}</li>)}</ol>
-                <p><strong>Expected result:</strong> {project.expectedResult}</p>
-                <p><strong>Learning outcomes:</strong> {project.learningOutcomes.join(" · ")}</p>
+                <p><strong>{ui("Expected result:")}</strong> {project.expectedResult}</p>
+                <p><strong>{ui("Learning outcomes:")}</strong> {project.learningOutcomes.join(" · ")}</p>
               </article>
             ))}
           </section>
