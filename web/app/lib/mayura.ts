@@ -41,6 +41,7 @@ export async function translateTexts(
 const protectedKeys = new Set([
   "id", "rootId", "from", "to", "type", "code", "expression",
   "correctAnswerIndex", "language", "date", "estimatedMinutes",
+  "difficulty", "intent", "verification", "conceptId",
 ]);
 
 export async function translateEducationalObject(

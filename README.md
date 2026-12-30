@@ -98,6 +98,8 @@ interactive educational experiences.
 
 ## Latest Improvements
 
+- Selected-language validation for all 11 generated lesson sections: mismatched responses are retried, and invalid cached sections are regenerated rather than displayed. Older requests cannot overwrite a section after switching languages.
+
 - Increased the initial lesson output token budget.
 - Added a bounded automatic retry for truncated lesson responses.
 - Improved voice generation recovery from temporary failures.

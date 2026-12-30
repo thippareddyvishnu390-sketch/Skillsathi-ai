@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { languages } from "../app/lib/languages.ts";
-import { mayuraLanguageCodes } from "../app/lib/mayura.ts";
+import { mayuraLanguageCodes, translateEducationalObject } from "../app/lib/mayura.ts";
 import { copy } from "../app/lib/copy.ts";
 
 test("the 3 supported UI languages have unique Sarvam codes", () => {
@@ -25,4 +25,25 @@ test("all 3 static dictionaries expose the same translation keys", () => {
   for (const dictionary of copy) {
     assert.deepEqual(Object.keys(dictionary).sort(), englishKeys);
   }
+});
+
+test("translation preserves lesson schema identifiers and difficulty", async (t) => {
+  const requested = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    const { text } = JSON.parse(options.body);
+    requested.push(text);
+    return Response.json({ translatedText: "తెలుగు " + text });
+  });
+  const source = {
+    title: "Gaming", intent: "explanation", difficulty: "beginner",
+    verification: "not-required", blocks: [
+      { id: "question-1", conceptId: "concept-1", type: "direct-answer", text: "Explanation" },
+    ],
+  };
+  const translated = await translateEducationalObject(source, "English", "Telugu");
+  assert.deepEqual(requested.sort(), ["Explanation", "Gaming"]);
+  assert.deepEqual(translated, {
+    ...source, title: "తెలుగు Gaming",
+    blocks: [{ ...source.blocks[0], text: "తెలుగు Explanation" }],
+  });
 });

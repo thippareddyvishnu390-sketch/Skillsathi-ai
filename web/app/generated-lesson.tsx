@@ -43,6 +43,7 @@ import {
 } from "./lib/adaptive";
 import { z } from "zod";
 import { translateEducationalObject, type MayuraLanguage } from "./lib/mayura";
+import { hasRequestedLanguage, sectionUsesLanguage } from "./lib/lesson-language";
 
 const studioTranslations: Record<string, [string, string]> = {
   "Regenerate section": ["విభాగాన్ని మళ్లీ రూపొందించండి", "अनुभाग फिर बनाएँ"],
@@ -942,6 +943,8 @@ export function GeneratedLessonView({
     let active = true;
     if ((sourceLanguage ?? language) === language) {
       setLesson((current) => JSON.stringify(current) === sourceLessonSignature ? current : sourceLesson);
+      setTranslationLoading(false);
+      setTranslationError(null);
       return;
     }
     setTranslationLoading(true);
@@ -991,18 +994,28 @@ export function GeneratedLessonView({
   useEffect(() => {
     generatedSectionsRef.current = generatedSections;
   }, [generatedSections]);
-  const quizSection = generatedSections.quiz;
+  const quizSection = generatedSections.quiz && sectionUsesLanguage(generatedSections.quiz, language)
+    ? generatedSections.quiz : undefined;
   const quizQuestions = quizSection?.id === "quiz" ? quizSection.questions : [];
   const [sectionLoading, setSectionLoading] = useState(false);
   const [sectionErrors, setSectionErrors] = useState<Partial<Record<GeneratedSectionId, string>>>({});
-  const previousLanguageRef = useRef(language);
+  const sectionScopeKey = JSON.stringify([sourceLesson.topic, sourceLesson.difficulty, language, documentContext ?? "", sessionKey ?? ""]);
+  const sectionScopeRef = useRef({ key: sectionScopeKey, controller: new AbortController() });
+  const sectionLoads = useRef(new Map<string, Promise<void>>());
   useEffect(() => {
-    if (previousLanguageRef.current !== language) {
-      previousLanguageRef.current = language;
+    const previous = sectionScopeRef.current;
+    if (previous.key !== sectionScopeKey || previous.controller.signal.aborted) {
+      previous.controller.abort();
+      sectionScopeRef.current = { key: sectionScopeKey, controller: new AbortController() };
+      sectionLoads.current.clear();
       setGeneratedSections({});
       generatedSectionsRef.current = {};
+      setSectionErrors({});
+      setSectionLoading(false);
+      setFlashcardNarration("");
     }
-  }, [language]);
+  }, [sectionScopeKey]);
+  useEffect(() => () => sectionScopeRef.current.controller.abort(), []);
   const [quizQuestionCount, setQuizQuestionCount] = useState<10 | 15 | 20>(savedQuizQuestionCount);
   const [answers, setAnswers] = useState<Record<number, number>>(() =>
     Object.fromEntries(Object.entries(savedAnswers)
@@ -1022,7 +1035,6 @@ export function GeneratedLessonView({
     setAutosaved(false);
     return () => window.clearTimeout(timeout);
   }, [activeTab, answers, quizQuestionCount, sessionKey]);
-  const sectionLoads = useRef(new Map<string, Promise<void>>());
   const [followUp, setFollowUp] = useState("");
   const [followUpAnswer, setFollowUpAnswer] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
@@ -1036,10 +1048,13 @@ export function GeneratedLessonView({
   const supportsBubbleSort = /bubble\s+sort/i.test(lesson.topic);
 
   const loadSection = useCallback(async (sectionId: GeneratedSectionId, force = false) => {
-    const cacheKey = `skillsathi.lesson-section.v2:${lesson.topic.toLocaleLowerCase()}:${language}:${lesson.difficulty}:${sectionId}${sectionId === "quiz" ? `:${quizQuestionCount}` : ""}`;
+    const scope = sectionScopeRef.current;
+    const isCurrent = () => sectionScopeRef.current === scope && !scope.controller.signal.aborted;
+    if (scope.key !== sectionScopeKey || !isCurrent()) return;
+    const cacheKey = `skillsathi.lesson-section.v2:${sourceLesson.topic.toLocaleLowerCase()}:${language}:${sourceLesson.difficulty}:${sectionId}${sectionId === "quiz" ? `:${quizQuestionCount}` : ""}`;
     if (!force) {
       const existing = generatedSectionsRef.current[sectionId];
-      if (existing && (sectionId !== "quiz" || (existing.id === "quiz" && existing.questions.length === quizQuestionCount))) {
+      if (existing && sectionUsesLanguage(existing, language) && (sectionId !== "quiz" || (existing.id === "quiz" && existing.questions.length === quizQuestionCount))) {
         return;
       }
       try {
@@ -1049,6 +1064,7 @@ export function GeneratedLessonView({
           if (
             parsed.success &&
             parsed.data.id === sectionId &&
+            sectionUsesLanguage(parsed.data, language) &&
             (sectionId !== "quiz" || (parsed.data.id === "quiz" && parsed.data.questions.length === quizQuestionCount))
           ) {
             setGeneratedSections((current) => {
@@ -1076,6 +1092,7 @@ export function GeneratedLessonView({
       setSectionErrors((current) => ({ ...current, [sectionId]: undefined }));
       try {
         const direct = lesson.blocks.find((block) => block.type === "direct-answer");
+        const contextMatchesLanguage = direct?.type === "direct-answer" && hasRequestedLanguage(direct.text, language);
         const conceptsContext = lesson.blocks
           .filter((block) => block.type === "concept")
           .map((block) => block.type === "concept" ? `${block.title}: ${block.explanation}` : "")
@@ -1090,15 +1107,16 @@ export function GeneratedLessonView({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "generate-section",
-            topic: lesson.topic,
+            topic: sourceLesson.topic,
             language,
-            difficulty: lesson.difficulty,
+            difficulty: sourceLesson.difficulty,
             sectionId,
             questionCount: sectionId === "quiz" ? quizQuestionCount : undefined,
             learningObjectives,
-            lessonContext: `${direct?.type === "direct-answer" ? direct.text : ""}\n${conceptsContext}`.trim().slice(0, 1200),
+            lessonContext: contextMatchesLanguage ? `${direct.text}\n${conceptsContext}`.trim().slice(0, 1200) : "",
             documentContext,
           }),
+          signal: scope.controller.signal,
         });
         let payload: unknown;
         try {
@@ -1106,6 +1124,7 @@ export function GeneratedLessonView({
         } catch {
           throw new Error("The section service returned an unreadable response. Please retry.");
         }
+        if (!isCurrent()) return;
         if (!response.ok) {
           const parsedError = LessonErrorSchema.safeParse(payload);
           throw new Error(parsedError.success ? parsedError.data.error : "Section generation failed. Please retry.");
@@ -1113,6 +1132,9 @@ export function GeneratedLessonView({
         const parsed = GeneratedSectionResponseSchema.safeParse(payload);
         if (!parsed.success || parsed.data.section.id !== sectionId) {
           throw new Error("The section service returned incomplete or invalid content. Please retry.");
+        }
+        if (!sectionUsesLanguage(parsed.data.section, language)) {
+          throw new Error(`The generated section did not match the selected language (${language}). Please retry.`);
         }
         if (sectionId === "quiz" && parsed.data.section.id === "quiz" && parsed.data.section.questions.length !== quizQuestionCount) {
           throw new Error(`The quiz did not contain exactly ${quizQuestionCount} questions. Retry generation.`);
@@ -1131,21 +1153,22 @@ export function GeneratedLessonView({
           return next;
         });
       } catch (error) {
+        if (!isCurrent()) return;
         setSectionErrors((current) => ({
           ...current,
           [sectionId]: error instanceof Error ? error.message : "Could not generate this section. Please retry.",
         }));
       } finally {
-        setSectionLoading(false);
+        if (isCurrent()) setSectionLoading(false);
       }
     })();
     sectionLoads.current.set(inFlightKey, task);
     try {
       await task;
     } finally {
-      sectionLoads.current.delete(inFlightKey);
+      if (sectionLoads.current.get(inFlightKey) === task) sectionLoads.current.delete(inFlightKey);
     }
-  }, [documentContext, language, lesson, quizQuestionCount]);
+  }, [documentContext, language, lesson, quizQuestionCount, sectionScopeKey, sourceLesson.topic, sourceLesson.difficulty]);
 
   useEffect(() => {
     void loadSection(activeTab);
@@ -1218,15 +1241,13 @@ export function GeneratedLessonView({
     "projects",
   ] as StudioSectionId[]).map((id) => [
     id,
-    lesson.sections?.find((section) => section.id === id)?.title ?? sectionTitles[id],
+    sectionTitles[id],
   ] as const);
   const cachedActiveSection = generatedSections[activeTab];
-  const activeGenerated = activeTab === "quiz" &&
-      cachedActiveSection?.id === "quiz" &&
-      cachedActiveSection.questions.length !== quizQuestionCount
-    ? undefined
-    : cachedActiveSection;
-  const activeNarration = activeTab === "flashcards"
+  const activeGenerated = cachedActiveSection && sectionUsesLanguage(cachedActiveSection, language) &&
+      (cachedActiveSection.id !== "quiz" || cachedActiveSection.questions.length === quizQuestionCount)
+    ? cachedActiveSection : undefined;
+  const activeNarration = !activeGenerated ? "" : activeTab === "flashcards"
     ? flashcardNarration
     : sectionNarration(activeGenerated);
   const ttsLanguage = ({
@@ -1413,7 +1434,7 @@ export function GeneratedLessonView({
         {sectionLoading && !activeGenerated && (
           <div className="section-loading" role="status" aria-live="polite">
             <LoaderCircle className="animate-spin" />
-            <p>{ui("Building a complete {sectionTitles[activeTab].toLocaleLowerCase()} section…")}</p>
+            <p>{labels.generatingSection}</p>
           </div>
         )}
         {sectionErrors[activeTab] && (

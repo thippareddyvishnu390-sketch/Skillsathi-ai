@@ -11,6 +11,7 @@ import {
   type LessonLanguage,
   type GeneratedSection,
 } from "../../lib/lesson-schema.ts";
+import { hasRequestedLanguage, sectionUsesLanguage } from "../../lib/lesson-language.ts";
 
 export const runtime = "nodejs";
 
@@ -249,7 +250,7 @@ function currentFactAnswer(language: LessonLanguage) {
 }
 
 function hasRequestedScript(text: string, language: LessonLanguage) {
-  if (language === "English") return true;
+  if (language === "English") return hasRequestedLanguage(text, language);
   const ranges: Partial<Record<LessonLanguage, [number, number]>> = {
     Telugu: [0x0c00, 0x0c7f], Hindi: [0x0900, 0x097f],
   };
@@ -403,11 +404,11 @@ function sectionSystemPrompt(
   ${SECTION_INSTRUCTIONS[sectionId]}
 
   LANGUAGE REQUIREMENTS:
+  - The selected output language is ${language}. This requirement overrides the language of the topic, lesson context, document, and any examples.
   - Write every learner-facing title, heading, subtitle,
     explanation, example, question, answer, diagram label,
     technical concept and project in ${language}.
-  - For Telugu, use natural Telugu script.
-  - For Hindi, use natural Devanagari script.
+  - ${language === "English" ? "Use English headings and explanatory prose. Do not switch to Telugu or Hindi, except for brief quotations or necessary language-learning examples." : language === "Telugu" ? "Use natural Telugu script for headings and explanations." : "Use natural Hindi in Devanagari script for headings and explanations."}
   - Translate or transliterate technical terms.
   - Never leave entire headings in English when Telugu
     or Hindi is selected.
@@ -527,6 +528,7 @@ export async function POST(request: Request) {
     const systemPrompt = sectionSystemPrompt(sectionId, language, difficulty);
     const baseContent = {
       topic,
+      outputLanguage: language,
       requestedSection: sectionId,
       requestedQuestionCount: sectionId === "quiz" ? questionCount ?? 10 : undefined,
       learningObjectives,
@@ -590,7 +592,7 @@ const batchResponseFormat = batchSchema
           apiKey,
           attempt === 0
             ? systemPrompt
-            : `${systemPrompt} Correct the previous response so it fully satisfies every required field and minimum count. Do not shorten content to an incomplete response.`,
+            : `${systemPrompt} The previous response failed validation (${lastIssue}). Correct the error and return a complete response in ${language}, including every required field and count.`,
           userContent,
           sectionId === "quiz"
   ? (attempt === 0 ? 6000 : 8000)
@@ -619,6 +621,11 @@ const batchResponseFormat = batchSchema
           lastIssue = section.success
             ? "section identifier did not match the request"
             : section.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.code}`).join("; ");
+          failedAttempt = true;
+          break;
+        }
+        if (!sectionUsesLanguage(section.data, language)) {
+          lastIssue = `content did not use the requested language (${language})`;
           failedAttempt = true;
           break;
         }
@@ -696,8 +703,8 @@ const batchResponseFormat = batchSchema
         lastIssue = "broad-topic overview is shorter than 400 words";
         continue;
       }
-      if (!hasRequestedScript(JSON.stringify(section.data), language)) {
-        lastIssue = "content did not use the requested language";
+      if (!sectionUsesLanguage(section.data, language)) {
+        lastIssue = `content did not use the requested language (${language})`;
         continue;
       }
       return json({ section: section.data });

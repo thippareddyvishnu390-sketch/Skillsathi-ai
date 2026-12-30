@@ -10,6 +10,7 @@ import {
   LearningRecordSchema,
 } from "../app/lib/learning-history.ts";
 import { POST } from "../app/api/lesson/route.ts";
+import { hasRequestedLanguage, sectionUsesLanguage } from "../app/lib/lesson-language.ts";
 
 const direct = { type: "direct-answer", text: "A concise, topic-specific answer." };
 const graph = (type, title) => ({
@@ -247,6 +248,9 @@ test("section fixtures enforce complete Java learning content and generalize dia
   ];
   for (const section of javaSections) {
     assert.equal(GeneratedSectionSchema.safeParse(section).success, true, section.id);
+    assert.equal(sectionUsesLanguage(section, "English"), true, section.id);
+    assert.equal(sectionUsesLanguage(section, "Telugu"), false, section.id);
+    assert.equal(sectionUsesLanguage(section, "Hindi"), false, section.id);
   }
 
   for (const [topic, diagram] of [
@@ -354,7 +358,7 @@ test("Java bare-topic classification does not collapse to a direct answer", asyn
     assert.equal(response.status, 200);
     assert.equal(payload.lesson.intent, "explanation");
     assert.equal(sentRequest.model, "sarvam-105b-conversations");
-    assert.equal(sentRequest.max_tokens, 900);
+    assert.equal(sentRequest.max_tokens, 2000);
   } finally {
     globalThis.fetch = originalFetch;
     if (oldKey === undefined) delete process.env.SARVAM_API_KEY;
@@ -370,9 +374,12 @@ test("quiz section generation batches long decks and repairs an invalid response
   globalThis.fetch = async (_url, options) => {
     const request = JSON.parse(options.body);
     assert.equal(request.model, "sarvam-105b-conversations");
-    assert.equal(request.max_tokens, 2300);
+    const userContent = JSON.parse(request.messages[1].content);
+    assert.equal(request.max_tokens, calls === 0 ? 6000 : 8000);
+    assert.equal(userContent.requestedQuestionCount, calls < 2 ? 10 : 5);
+    assert.equal(userContent.requestedBatchSize, calls < 2 ? 10 : 5);
     calls += 1;
-    const questions = calls === 1 ? quizQuestions(9) : quizQuestions(10, calls === 2 ? 0 : 10);
+    const questions = calls === 1 ? quizQuestions(9) : quizQuestions(calls === 2 ? 10 : 5, calls === 2 ? 0 : 10);
     return new Response(JSON.stringify({
       choices: [{
         finish_reason: "stop",
@@ -400,6 +407,73 @@ test("quiz section generation batches long decks and repairs an invalid response
     assert.equal(calls, 3);
     assert.equal(payload.section.questions.length, 15);
     assert.equal(new Set(payload.section.questions.map((item) => item.id)).size, 15);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (oldKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = oldKey;
+  }
+});
+
+const localizedOverview = (language) => {
+  const samples = {
+    English: ["Gaming overview", "Understanding games", "Playing a game involves rules, goals and decisions. Players learn how to solve problems by practicing and exploring different strategies."],
+    Telugu: ["గేమింగ్ యొక్క అవలోకనం", "ఆటలను అర్థం చేసుకోవడం", "ఆటల్లో నియమాలు లక్ష్యాలు మరియు నిర్ణయాలు ఉంటాయి. ఆటగాళ్లు సాధన చేస్తూ సమస్యలను పరిష్కరించడం మరియు కొత్త వ్యూహాలను నేర్చుకుంటారు."],
+    Hindi: ["गेमिंग का परिचय", "खेलों को समझना", "खेलों में नियम, लक्ष्य और निर्णय होते हैं। खिलाड़ी अभ्यास करते हुए समस्याओं को हल करना और नई रणनीतियाँ सीखते हैं।"],
+  };
+  const [title, heading, body] = samples[language];
+  return { id: "overview", title, parts: Array.from({ length: 8 }, (_, index) => ({
+    heading: `${heading} ${index + 1}`,
+    body: Array.from({ length: 5 }, () => body).join(" "),
+  })) };
+};
+
+test("section language checks ignore structural keys and code, allow brief quotes and neutral formulas", () => {
+  for (const language of ["English", "Telugu", "Hindi"]) {
+    const fixture = localizedOverview(language);
+    assert.equal(GeneratedSectionSchema.safeParse(fixture).success, true);
+    for (const selected of ["English", "Telugu", "Hindi"]) {
+      assert.equal(sectionUsesLanguage(fixture, selected), language === selected, `${language} under ${selected}`);
+    }
+  }
+  const english = localizedOverview("English");
+  english.title = "గేమింగ్ యొక్క అవలోకనం";
+  assert.equal(sectionUsesLanguage(english, "English"), false, "a Telugu heading must not slip into an English section");
+  assert.equal(sectionUsesLanguage({ id: "example", title: "Programming", explanation: "This program prints a short greeting to the screen.", implementation: 'print("నమస్తే")' }, "English"), true);
+  assert.equal(hasRequestedLanguage('In Telugu, the greeting "నమస్తే" means hello.', "English"), true);
+  assert.equal(hasRequestedLanguage("2 + 2 = 4", "English"), true);
+});
+
+test("wrong-language Sarvam responses retry with the selected language and never return mismatched sections", async () => {
+  const oldKey = process.env.SARVAM_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "fixture-key";
+  try {
+    for (const [selected, wrong] of [["English", "Telugu"], ["Telugu", "Hindi"], ["Hindi", "English"]]) {
+      for (const recovers of [true, false]) {
+        let calls = 0;
+        globalThis.fetch = async (_url, options) => {
+          const request = JSON.parse(options.body);
+          assert.equal(JSON.parse(request.messages[1].content).outputLanguage, selected);
+          assert.match(request.messages[0].content, new RegExp(`selected output language is ${selected}`));
+          calls += 1;
+          const fixture = localizedOverview(recovers && calls === 2 ? selected : wrong);
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(fixture) } }] }), { status: 200 });
+        };
+        const response = await POST(new Request("http://localhost/api/lesson", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": `language-${selected}-${recovers}` },
+          body: JSON.stringify({ action: "generate-section", topic: "What is gaming?", language: selected, difficulty: "beginner", sectionId: "overview" }),
+        }));
+        const payload = await response.json();
+        assert.equal(calls, 2);
+        assert.equal(response.status, recovers ? 200 : 502, JSON.stringify(payload));
+        if (recovers) assert.equal(sectionUsesLanguage(payload.section, selected), true);
+        else {
+          assert.match(payload.error, /requested language/);
+          assert.equal(payload.section, undefined);
+        }
+      }
+    }
   } finally {
     globalThis.fetch = originalFetch;
     if (oldKey === undefined) delete process.env.SARVAM_API_KEY;
